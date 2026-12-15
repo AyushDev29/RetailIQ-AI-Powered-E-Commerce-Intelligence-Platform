@@ -1,11 +1,6 @@
 -- ============================================================================
--- E-Commerce Intelligence Platform - Database Schema
--- Indian Flipkart-style marketplace
+-- RetailIQ E-Commerce Intelligence Platform - Supabase PostgreSQL Schema
 -- ============================================================================
-
--- Create Database
-CREATE DATABASE IF NOT EXISTS ecommerce_db;
-USE ecommerce_db;
 
 -- ============================================================================
 -- MASTER DATA TABLES
@@ -26,9 +21,11 @@ CREATE TABLE IF NOT EXISTS products (
     gst_rate FLOAT NOT NULL,
     category_weight INT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_category (category),
-    INDEX idx_product_name (product_name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    UNIQUE(product_id)
+);
+
+CREATE INDEX idx_products_category ON products(category);
+CREATE INDEX idx_products_name ON products(product_name);
 
 -- Cities
 CREATE TABLE IF NOT EXISTS cities (
@@ -37,36 +34,39 @@ CREATE TABLE IF NOT EXISTS cities (
     state VARCHAR(100) NOT NULL,
     population_weight INT,
     metro VARCHAR(10),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_city_name (city_name),
-    INDEX idx_state (state)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- Customers
+CREATE INDEX idx_cities_name ON cities(city_name);
+CREATE INDEX idx_cities_state ON cities(state);
+
+-- Customers (Optional - for reference only, NOT enforced via FK)
 CREATE TABLE IF NOT EXISTS customers (
     customer_id INT PRIMARY KEY,
     customer_segment VARCHAR(50) NOT NULL,
-    city VARCHAR(100) NOT NULL,
+    city VARCHAR(100),
     registration_date DATE,
     lifetime_purchases INT DEFAULT 0,
     is_repeat_customer VARCHAR(10),
     loyalty_tier VARCHAR(20),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_customer_segment (customer_segment),
-    INDEX idx_city (city),
-    INDEX idx_registration_date (registration_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_customers_segment ON customers(customer_segment);
+CREATE INDEX idx_customers_city ON customers(city);
 
 -- ============================================================================
 -- TRANSACTION TABLES
 -- ============================================================================
 
 -- Orders (Main Transaction Table)
+-- NO FK on customer_id - customers are dynamically generated
+-- NO FK on delivery_city - for flexibility
 CREATE TABLE IF NOT EXISTS orders (
-    order_id INT PRIMARY KEY,
+    order_id BIGINT PRIMARY KEY,
     customer_id INT NOT NULL,
     customer_segment VARCHAR(50),
-    order_datetime DATETIME NOT NULL,
+    order_datetime TIMESTAMP NOT NULL,
     order_date DATE NOT NULL,
     order_time TIME,
     total_amount DECIMAL(14,2) NOT NULL,
@@ -75,27 +75,26 @@ CREATE TABLE IF NOT EXISTS orders (
     delivery_city VARCHAR(100),
     delivery_date DATE,
     num_items INT,
-    is_simulated TINYINT DEFAULT 1,
-    is_historical TINYINT DEFAULT 0,
+    is_simulated INT DEFAULT 1,
+    is_historical INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (customer_id) REFERENCES customers(customer_id),
-    FOREIGN KEY (delivery_city) REFERENCES cities(city_name),
-    
-    INDEX idx_order_date (order_date),
-    INDEX idx_order_datetime (order_datetime),
-    INDEX idx_customer_id (customer_id),
-    INDEX idx_payment_method (payment_method),
-    INDEX idx_order_status (order_status),
-    INDEX idx_delivery_city (delivery_city),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX idx_orders_pk ON orders(order_id);
+CREATE INDEX idx_orders_date ON orders(order_date);
+CREATE INDEX idx_orders_datetime ON orders(order_datetime);
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_payment ON orders(payment_method);
+CREATE INDEX idx_orders_status ON orders(order_status);
+CREATE INDEX idx_orders_city ON orders(delivery_city);
+CREATE INDEX idx_orders_created ON orders(created_at);
+CREATE INDEX idx_orders_date_status ON orders(order_date, order_status);
 
 -- Order Items (Line Items)
 CREATE TABLE IF NOT EXISTS order_items (
-    item_id INT PRIMARY KEY,
-    order_id INT NOT NULL,
+    item_id BIGINT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
     product_id INT NOT NULL,
     product_name VARCHAR(255),
     category VARCHAR(100),
@@ -106,14 +105,14 @@ CREATE TABLE IF NOT EXISTS order_items (
     item_total DECIMAL(14,2) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
-    FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
-    FOREIGN KEY (product_id) REFERENCES products(product_id),
-    
-    INDEX idx_order_id (order_id),
-    INDEX idx_product_id (product_id),
-    INDEX idx_category (category),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX idx_order_items_pk ON order_items(item_id);
+CREATE INDEX idx_order_items_order ON order_items(order_id);
+CREATE INDEX idx_order_items_product ON order_items(product_id);
+CREATE INDEX idx_order_items_category ON order_items(category);
+CREATE INDEX idx_order_items_created ON order_items(created_at);
 
 -- ============================================================================
 -- ANALYTICS TABLES
@@ -131,10 +130,10 @@ CREATE TABLE IF NOT EXISTS daily_sales_summary (
     delivered_orders INT,
     returned_orders INT,
     cancelled_orders INT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    INDEX idx_summary_date (summary_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_daily_summary_date ON daily_sales_summary(summary_date);
 
 -- Category Performance
 CREATE TABLE IF NOT EXISTS category_performance (
@@ -144,8 +143,8 @@ CREATE TABLE IF NOT EXISTS category_performance (
     avg_item_price DECIMAL(12,2),
     total_orders INT DEFAULT 0,
     avg_discount_percent FLOAT,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 -- City Performance
 CREATE TABLE IF NOT EXISTS city_performance (
@@ -156,8 +155,8 @@ CREATE TABLE IF NOT EXISTS city_performance (
     avg_order_value DECIMAL(12,2),
     delivered_rate FLOAT,
     return_rate FLOAT,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 -- Customer Segment Performance
 CREATE TABLE IF NOT EXISTS segment_performance (
@@ -168,8 +167,8 @@ CREATE TABLE IF NOT EXISTS segment_performance (
     avg_order_value DECIMAL(12,2),
     repeat_customer_rate FLOAT,
     avg_items_per_order FLOAT,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 -- Payment Method Analysis
 CREATE TABLE IF NOT EXISTS payment_method_analysis (
@@ -178,8 +177,8 @@ CREATE TABLE IF NOT EXISTS payment_method_analysis (
     total_revenue DECIMAL(16,2) DEFAULT 0,
     avg_order_value DECIMAL(12,2),
     payment_success_rate FLOAT,
-    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 -- ============================================================================
 -- ML/FORECASTING TABLES
@@ -187,38 +186,21 @@ CREATE TABLE IF NOT EXISTS payment_method_analysis (
 
 -- Sales Forecasts
 CREATE TABLE IF NOT EXISTS sales_forecasts (
-    forecast_id INT PRIMARY KEY AUTO_INCREMENT,
+    forecast_id SERIAL PRIMARY KEY,
     forecast_date DATE NOT NULL,
-    forecast_type VARCHAR(50) NOT NULL,  -- 'daily', 'category', 'city'
-    forecast_target VARCHAR(100),  -- category name or city name
+    forecast_type VARCHAR(50) NOT NULL,
+    forecast_target VARCHAR(100),
     predicted_revenue DECIMAL(14,2),
     predicted_orders INT,
     confidence_interval_lower DECIMAL(14,2),
     confidence_interval_upper DECIMAL(14,2),
     model_name VARCHAR(100),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    INDEX idx_forecast_date (forecast_date),
-    INDEX idx_forecast_type (forecast_type),
-    INDEX idx_forecast_target (forecast_target)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- Product Recommendations
-CREATE TABLE IF NOT EXISTS product_recommendations (
-    recommendation_id INT PRIMARY KEY AUTO_INCREMENT,
-    customer_id INT NOT NULL,
-    product_id INT NOT NULL,
-    recommendation_score FLOAT,
-    recommendation_type VARCHAR(50),  -- 'collaborative', 'content_based', 'popularity'
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (customer_id) REFERENCES customers(customer_id),
-    FOREIGN KEY (product_id) REFERENCES products(product_id),
-    
-    INDEX idx_customer_id (customer_id),
-    INDEX idx_product_id (product_id),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_forecasts_date ON sales_forecasts(forecast_date);
+CREATE INDEX idx_forecasts_type ON sales_forecasts(forecast_type);
+CREATE INDEX idx_forecasts_target ON sales_forecasts(forecast_target);
 
 -- ============================================================================
 -- SYSTEM TABLES
@@ -226,119 +208,28 @@ CREATE TABLE IF NOT EXISTS product_recommendations (
 
 -- Data Ingestion Log
 CREATE TABLE IF NOT EXISTS ingestion_log (
-    log_id INT PRIMARY KEY AUTO_INCREMENT,
+    log_id SERIAL PRIMARY KEY,
     ingestion_date DATE,
     orders_inserted INT,
     items_inserted INT,
-    status VARCHAR(50),  -- 'success', 'partial', 'failed'
+    status VARCHAR(50),
     error_message TEXT,
     execution_time_seconds INT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    INDEX idx_ingestion_date (ingestion_date),
-    INDEX idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- ============================================================================
--- VIEWS (Optional but useful)
--- ============================================================================
-
--- View: Daily Order Summary
-CREATE OR REPLACE VIEW v_daily_order_summary AS
-SELECT 
-    DATE(order_datetime) as order_date,
-    COUNT(*) as total_orders,
-    SUM(total_amount) as total_revenue,
-    AVG(total_amount) as avg_order_value,
-    COUNT(DISTINCT customer_id) as unique_customers,
-    COUNT(DISTINCT delivery_city) as cities_served,
-    SUM(CASE WHEN order_status = 'Delivered' THEN 1 ELSE 0 END) as delivered,
-    SUM(CASE WHEN order_status = 'Returned' THEN 1 ELSE 0 END) as returned,
-    SUM(CASE WHEN order_status = 'Cancelled' THEN 1 ELSE 0 END) as cancelled
-FROM orders
-GROUP BY DATE(order_datetime)
-ORDER BY order_date DESC;
-
--- View: Hourly Sales Trend
-CREATE OR REPLACE VIEW v_hourly_sales_trend AS
-SELECT 
-    DATE(order_datetime) as sale_date,
-    HOUR(order_datetime) as hour,
-    COUNT(*) as order_count,
-    SUM(total_amount) as revenue,
-    AVG(total_amount) as avg_order
-FROM orders
-GROUP BY DATE(order_datetime), HOUR(order_datetime)
-ORDER BY sale_date DESC, hour;
-
--- View: Top Products by Revenue
-CREATE OR REPLACE VIEW v_top_products AS
-SELECT 
-    oi.product_id,
-    oi.product_name,
-    oi.category,
-    COUNT(*) as times_sold,
-    SUM(oi.quantity) as total_quantity,
-    SUM(oi.item_total) as total_revenue,
-    AVG(oi.item_total) as avg_item_value
-FROM order_items oi
-GROUP BY oi.product_id, oi.product_name, oi.category
-ORDER BY total_revenue DESC;
-
--- ============================================================================
--- TRIGGERS (Optional - for auto-updating summaries)
--- ============================================================================
-
--- Trigger to update category performance on order insert
-DELIMITER //
-CREATE TRIGGER tr_update_category_performance AFTER INSERT ON order_items
-FOR EACH ROW
-BEGIN
-    INSERT INTO category_performance (category, total_items_sold, total_revenue, total_orders)
-    VALUES (NEW.category, NEW.quantity, NEW.item_total, 1)
-    ON DUPLICATE KEY UPDATE
-        total_items_sold = total_items_sold + NEW.quantity,
-        total_revenue = total_revenue + NEW.item_total,
-        total_orders = total_orders + 1;
-END//
-DELIMITER ;
-
--- ============================================================================
--- INDEXES FOR PERFORMANCE
--- ============================================================================
-
--- Additional composite indexes for common queries
-CREATE INDEX idx_orders_date_status ON orders(order_date, order_status);
-CREATE INDEX idx_orders_city_date ON orders(delivery_city, order_date);
-CREATE INDEX idx_orders_customer_date ON orders(customer_id, order_date);
-CREATE INDEX idx_items_category_date ON order_items(category, created_at);
-
--- ============================================================================
--- INITIAL DATA LOAD
--- ============================================================================
-
--- These will be populated by the application
+CREATE INDEX idx_ingestion_log_date ON ingestion_log(ingestion_date);
+CREATE INDEX idx_ingestion_log_status ON ingestion_log(status);
 
 -- ============================================================================
 -- NOTES
 -- ============================================================================
 /*
-Database Design:
-1. Master tables: products, cities, customers (reference data)
-2. Transaction tables: orders, order_items (actual sales)
-3. Analytics tables: daily summaries, category/city/segment performance
-4. ML tables: forecasts, recommendations
-5. System tables: ingestion logs
-
-Indexing Strategy:
-- Primary keys on IDs
-- Foreign keys for referential integrity
-- Date indexes for time-range queries
-- Composite indexes for common JOIN patterns
-
-Performance Considerations:
-- Partitioning by date recommended for 100M+ rows
-- Archive old data to separate tables
-- Use views for complex aggregations
-- Regular index maintenance (ANALYZE, OPTIMIZE)
+PostgreSQL-specific schema for Supabase:
+- NO FK constraint on orders.customer_id (customers are dynamically generated)
+- NO FK constraint on orders.delivery_city (for flexibility)
+- FK on order_items.order_id only (required for data integrity)
+- Using BIGINT for IDs to handle large volumes
+- Using TIMESTAMP for PostgreSQL compatibility
+- Proper indexing for time-range queries and analytics
 */

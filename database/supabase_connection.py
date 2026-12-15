@@ -7,6 +7,10 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
+# Load environment variables from .env file
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
+
 import psycopg2
 from psycopg2 import pool
 import pandas as pd
@@ -22,7 +26,7 @@ class SupabaseConfig:
     
     HOST = os.getenv('DB_HOST', 'db.mnmslgcxkldjlulvdsqr.supabase.co')
     USER = os.getenv('DB_USER', 'postgres')
-    PASSWORD = os.getenv('DB_PASSWORD', '')
+    PASSWORD = os.getenv('DB_PASSWORD')
     DATABASE = os.getenv('DB_NAME', 'postgres')
     PORT = int(os.getenv('DB_PORT', 5432))
     
@@ -278,9 +282,10 @@ class SupabaseDatabaseManager:
         logger.info("[INFO] Loading master data...")
         
         try:
-            # Load from CSVs
-            products_df = pd.read_csv('data/products_catalog.csv')
-            cities_df = pd.read_csv('data/cities.csv')
+            # Load from CSVs - use absolute path
+            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            products_df = pd.read_csv(os.path.join(base_dir, 'data', 'products_catalog.csv'))
+            cities_df = pd.read_csv(os.path.join(base_dir, 'data', 'cities.csv'))
             
             conn = self.db.get_connection()
             cursor = conn.cursor()

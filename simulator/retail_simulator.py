@@ -37,9 +37,13 @@ class RetailSimulator:
         """Initialize with realistic behavior templates"""
         logger.info("[INIT] Initializing Retail Simulator...")
         
-        # Load reference data
-        self.products_df = pd.read_csv('data/products_catalog.csv')
-        self.cities_df = pd.read_csv('data/cities.csv')
+        # Load reference data - use absolute path from project root
+        base_dir = os.path.join(os.path.dirname(__file__), '..')
+        products_path = os.path.join(base_dir, 'data', 'products_catalog.csv')
+        cities_path = os.path.join(base_dir, 'data', 'cities.csv')
+        
+        self.products_df = pd.read_csv(products_path)
+        self.cities_df = pd.read_csv(cities_path)
         
         logger.info(f"[OK] Loaded {len(self.products_df)} products")
         logger.info(f"[OK] Loaded {len(self.cities_df)} cities")
