@@ -7,9 +7,15 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-# Load environment variables from .env file
-from dotenv import load_dotenv
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
+# Load environment variables from .env file (local dev only)
+# GitHub Actions will pass secrets as env vars directly
+try:
+    from dotenv import load_dotenv
+    env_file = os.path.join(os.path.dirname(__file__), '..', '.env')
+    if os.path.exists(env_file):
+        load_dotenv(env_file)
+except ImportError:
+    pass
 
 import psycopg2
 from psycopg2 import pool
@@ -26,7 +32,7 @@ class SupabaseConfig:
     
     HOST = os.getenv('DB_HOST', 'db.mnmslgcxkldjlulvdsqr.supabase.co')
     USER = os.getenv('DB_USER', 'postgres')
-    PASSWORD = os.getenv('DB_PASSWORD')
+    PASSWORD = os.getenv('DB_PASSWORD', '')
     DATABASE = os.getenv('DB_NAME', 'postgres')
     PORT = int(os.getenv('DB_PORT', 5432))
     
@@ -57,6 +63,7 @@ class SupabaseConnection:
     def _create_pool(cls):
         """Create connection pool"""
         try:
+            logger.info(f"[INFO] Connecting to: {SupabaseConfig.HOST}:{SupabaseConfig.PORT} as {SupabaseConfig.USER}")
             cls._pool = pool.SimpleConnectionPool(
                 minconn=SupabaseConfig.POOL_MIN_SIZE,
                 maxconn=SupabaseConfig.POOL_MAX_SIZE,
@@ -70,6 +77,7 @@ class SupabaseConnection:
             logger.info("[OK] Supabase connection pool created")
         except psycopg2.Error as err:
             logger.error(f"[ERROR] Failed to create connection pool: {err}")
+            logger.error(f"[DEBUG] Config: {SupabaseConfig.HOST}:{SupabaseConfig.PORT}/{SupabaseConfig.DATABASE} user={SupabaseConfig.USER}")
             raise
     
     @classmethod
