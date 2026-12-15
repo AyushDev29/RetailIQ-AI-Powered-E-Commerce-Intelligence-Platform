@@ -1,0 +1,16 @@
+city_id,city_name,state,population_weight,metro
+1,Bangalore,Karnataka,15,Yes
+2,Mumbai,Maharashtra,14,Yes
+3,Delhi,Delhi,13,Yes
+4,Hyderabad,Telangana,10,Yes
+5,Chennai,Tamil Nadu,8,No
+6,Pune,Maharashtra,7,No
+7,Kolkata,West Bengal,6,No
+8,Ahmedabad,Gujarat,6,No
+9,Jaipur,Rajasthan,5,No
+10,Lucknow,Uttar Pradesh,4,No
+11,Chandigarh,Chandigarh,3,No
+12,Indore,Madhya Pradesh,3,No
+13,Bhopal,Madhya Pradesh,2,No
+14,Coimbatore,Tamil Nadu,2,No
+15,Visakhapatnam,Andhra Pradesh,2,No
