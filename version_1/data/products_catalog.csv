@@ -1,0 +1,74 @@
+product_id,category,product_name,mrp,selling_price,price_range_min,price_range_max,initial_stock,rating,reviews_count,gst_rate,category_weight
+1,Electronics,iPhone 15 Pro,129999,99999,99999,129999,500,4.0,960,0.18,35
+2,Electronics,Samsung Galaxy S24,99999,79999,79999,99999,600,3.8,5291,0.18,35
+3,Electronics,OnePlus 12,69999,59999,59999,69999,800,4.3,5834,0.18,35
+4,Electronics,Xiaomi 14,59999,49999,49999,59999,1000,4.1,4526,0.18,35
+5,Electronics,Realme 12 Pro,39999,29999,29999,39999,1200,4.1,8422,0.18,35
+6,Electronics,POCO X6 Pro,34999,24999,24999,34999,1500,3.5,869,0.18,35
+7,Mobiles & Accessories,USB-C Fast Charger,599,299,299,599,5000,4.5,7049,0.12,20
+8,Mobiles & Accessories,Phone Case - Leather,499,199,199,499,10000,3.5,5151,0.12,20
+9,Mobiles & Accessories,Tempered Glass Screen Protector,299,99,99,299,8000,3.8,4655,0.12,20
+10,Mobiles & Accessories,Mobile Power Bank 20000mAh,1499,699,699,1499,3000,4.4,6496,0.12,20
+11,Mobiles & Accessories,Wireless Charger Pad,999,499,499,999,2000,4.1,8766,0.12,20
+12,Mobiles & Accessories,Phone Stand - Adjustable,399,199,199,399,4000,4.4,7949,0.12,20
+13,Mobiles & Accessories,Bluetooth Headphones,4999,1499,1499,4999,2000,3.6,2847,0.12,20
+14,Mobiles & Accessories,Mobile Screen Protector - Glass,399,149,149,399,6000,4.0,289,0.12,20
+15,Fashion - Men,Cotton T-Shirt,699,299,299,699,10000,3.6,3105,0.05,15
+16,Fashion - Men,Formal Shirt - Cotton,1499,699,699,1499,5000,3.8,7834,0.05,15
+17,Fashion - Men,Jeans - Slim Fit,2999,1199,1199,2999,8000,4.9,1628,0.05,15
+18,Fashion - Men,Casual Shorts,1299,499,499,1299,6000,3.6,3990,0.05,15
+19,Fashion - Men,Sports Shoes - Running,4999,1999,1999,4999,4000,4.5,5493,0.05,15
+20,Fashion - Men,Casual Shoes - Sneakers,3999,1499,1499,3999,5000,4.8,8533,0.05,15
+21,Fashion - Men,Winter Jacket,5999,1999,1999,5999,2000,4.0,7613,0.05,15
+22,Fashion - Men,Leather Wallet,1499,299,299,1499,3000,3.6,9655,0.05,15
+23,Fashion - Women,Cotton Kurti,999,399,399,999,8000,3.8,7199,0.05,12
+24,Fashion - Women,Saree - Cotton,2499,699,699,2499,4000,3.7,875,0.05,12
+25,Fashion - Women,Women's Jeans,2499,799,799,2499,7000,3.5,3252,0.05,12
+26,Fashion - Women,Women's Top - Cotton,799,299,299,799,10000,3.9,4043,0.05,12
+27,Fashion - Women,Women's Sports Shoes,4999,1499,1499,4999,3000,4.6,1121,0.05,12
+28,Fashion - Women,Casual Dress,1999,699,699,1999,5000,4.2,3943,0.05,12
+29,Fashion - Women,Dupatta - Traditional,1299,299,299,1299,4000,3.8,6973,0.05,12
+30,Fashion - Women,Women's Handbag,2999,499,499,2999,3000,4.1,4397,0.05,12
+31,Home & Furniture,Double Bed - Wood,34999,12999,12999,34999,100,4.8,7729,0.18,10
+32,Home & Furniture,Dining Table - 4 Seater,24999,8999,8999,24999,150,3.8,1116,0.18,10
+33,Home & Furniture,Sofa Set - 3 Seater,59999,19999,19999,59999,80,4.8,7992,0.18,10
+34,Home & Furniture,Wardrobe - 2 Door,19999,8999,8999,19999,120,4.0,8629,0.18,10
+35,Home & Furniture,Coffee Table,8999,2999,2999,8999,300,4.3,4987,0.18,10
+36,Home & Furniture,Bookshelf - 5 Shelf,9999,3999,3999,9999,250,4.0,4959,0.18,10
+37,Home & Furniture,Kitchen Trolley,7999,2999,2999,7999,400,4.3,8784,0.18,10
+38,Home & Furniture,Bedsheet Set - Cotton,2499,699,699,2499,5000,3.7,2162,0.18,10
+39,Beauty & Personal Care,Fairness Cream - 50ml,599,149,149,599,5000,3.7,8106,0.18,8
+40,Beauty & Personal Care,Lipstick - Red,699,199,199,699,3000,4.1,2127,0.18,8
+41,Beauty & Personal Care,Hair Shampoo - 200ml,399,99,99,399,8000,3.9,5358,0.18,8
+42,Beauty & Personal Care,Hair Conditioner - 200ml,399,99,99,399,7000,3.8,491,0.18,8
+43,Beauty & Personal Care,Face Wash - Ayurvedic,299,99,99,299,10000,4.5,5992,0.18,8
+44,Beauty & Personal Care,Moisturizing Lotion,499,149,149,499,6000,4.8,6284,0.18,8
+45,Beauty & Personal Care,Perfume - 100ml,1499,299,299,1499,2000,4.8,8492,0.18,8
+46,Beauty & Personal Care,Deodorant Spray,299,99,99,299,4000,4.4,3204,0.18,8
+47,Books & Media,Novel - Hindi Fiction,299,99,99,299,2000,3.6,2554,0.0,5
+48,Books & Media,English Novel - Mystery,599,199,199,599,1500,4.4,9096,0.0,5
+49,Books & Media,Self-Help Book,499,149,149,499,1200,4.5,8254,0.0,5
+50,Books & Media,Children's Book,299,99,99,299,2000,4.3,8210,0.0,5
+51,Books & Media,Cookbook - Indian Recipes,699,199,199,699,800,4.5,3940,0.0,5
+52,Books & Media,Magazine - Monthly,199,49,49,199,3000,4.5,602,0.0,5
+53,Groceries & Daily Essentials,Rice - 5kg,599,299,299,599,10000,4.6,9162,0.05,10
+54,Groceries & Daily Essentials,Dal - Masoor 1kg,199,99,99,199,8000,3.6,306,0.05,10
+55,Groceries & Daily Essentials,Oil - Sunflower 1L,299,149,149,299,6000,4.1,7821,0.05,10
+56,Groceries & Daily Essentials,Salt - Iodized 1kg,49,19,19,49,15000,4.1,7958,0.05,10
+57,Groceries & Daily Essentials,Sugar - 1kg,99,39,39,99,12000,3.5,2890,0.05,10
+58,Groceries & Daily Essentials,Tea - Assam Black,299,99,99,299,5000,4.2,5216,0.05,10
+59,Groceries & Daily Essentials,Coffee - Instant,399,149,149,399,3000,4.2,1857,0.05,10
+60,Groceries & Daily Essentials,Spices - Turmeric 100g,149,49,49,149,7000,3.7,6474,0.05,10
+61,Sports & Outdoors,Yoga Mat - Non-Slip,899,299,299,899,2000,4.1,3342,0.12,3
+62,Sports & Outdoors,Dumbbells Set - 10kg,3999,1499,1499,3999,1000,3.8,6768,0.12,3
+63,Sports & Outdoors,Cricket Bat - Leather Ball,2999,699,699,2999,1200,3.6,3257,0.12,3
+64,Sports & Outdoors,Badminton Racket Set,1999,699,699,1999,1500,4.7,9889,0.12,3
+65,Sports & Outdoors,Football - Official Size,999,299,299,999,1000,4.4,2793,0.12,3
+66,Sports & Outdoors,Water Bottle - 1L,699,199,199,699,5000,4.1,3727,0.12,3
+67,Sports & Outdoors,Sports Cap - Cotton,499,199,199,499,3000,4.1,5550,0.12,3
+68,Toys & Games,LEGO Building Set,2999,699,699,2999,1000,4.0,5692,0.12,2
+69,Toys & Games,Action Figure - Superhero,699,199,199,699,2000,3.9,7492,0.12,2
+70,Toys & Games,Puzzle Game - 500 pieces,599,199,199,599,1500,3.9,1406,0.12,2
+71,Toys & Games,Board Game - Ludo,699,299,299,699,2000,4.1,5964,0.12,2
+72,Toys & Games,Toy Car - RC,1999,699,699,1999,1200,3.9,9001,0.12,2
+73,Toys & Games,Doll with Accessories,999,299,299,999,1500,4.2,4513,0.12,2
