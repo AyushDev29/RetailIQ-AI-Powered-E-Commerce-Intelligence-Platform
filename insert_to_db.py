@@ -30,6 +30,7 @@ def insert_data_safely():
     print("=" * 70)
     print("RETAILIQ - UNIFIED DATA INSERTION")
     print("=" * 70)
+    print(f"Working directory: {os.getcwd()}")
     
     today = datetime.now().date()
     
