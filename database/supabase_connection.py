@@ -1,14 +1,14 @@
 """
-Database Connection and ORM Layer
-Handles MySQL connection pooling and data insertion
+Supabase PostgreSQL Connection and Manager
+Handles Supabase connection pooling and safe batch data insertion
 """
 
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-import mysql.connector
-from mysql.connector import pooling
+import psycopg2
+from psycopg2 import pool
 import pandas as pd
 from datetime import datetime
 import logging
@@ -17,24 +17,22 @@ import logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class DatabaseConfig:
-    """Database configuration"""
+class SupabaseConfig:
+    """Supabase PostgreSQL configuration from environment variables"""
     
-    # Default MySQL credentials - CHANGE THESE!
-    HOST = os.getenv('DB_HOST', 'localhost')
-    USER = os.getenv('DB_USER', 'root')
+    HOST = os.getenv('DB_HOST', 'db.mnmslgcxkldjlulvdsqr.supabase.co')
+    USER = os.getenv('DB_USER', 'postgres')
     PASSWORD = os.getenv('DB_PASSWORD', '')
-    DATABASE = os.getenv('DB_NAME', 'ecommerce_db')
-    PORT = int(os.getenv('DB_PORT', 3306))
+    DATABASE = os.getenv('DB_NAME', 'postgres')
+    PORT = int(os.getenv('DB_PORT', 5432))
     
     # Connection pool settings
-    POOL_NAME = 'ecommerce_pool'
-    POOL_SIZE = 5
-    POOL_RESET_SESSION = True
+    POOL_MIN_SIZE = 2
+    POOL_MAX_SIZE = 10
 
-class DatabaseConnection:
+class SupabaseConnection:
     """
-    Handles MySQL database connections with connection pooling
+    Handles Supabase PostgreSQL connections with connection pooling
     """
     
     _pool = None
@@ -43,7 +41,7 @@ class DatabaseConnection:
     def __new__(cls):
         """Singleton pattern"""
         if cls._instance is None:
-            cls._instance = super(DatabaseConnection, cls).__new__(cls)
+            cls._instance = super(SupabaseConnection, cls).__new__(cls)
         return cls._instance
     
     def __init__(self):
@@ -55,20 +53,18 @@ class DatabaseConnection:
     def _create_pool(cls):
         """Create connection pool"""
         try:
-            cls._pool = pooling.MySQLConnectionPool(
-                pool_name=DatabaseConfig.POOL_NAME,
-                pool_size=DatabaseConfig.POOL_SIZE,
-                pool_reset_session=DatabaseConfig.POOL_RESET_SESSION,
-                host=DatabaseConfig.HOST,
-                user=DatabaseConfig.USER,
-                password=DatabaseConfig.PASSWORD,
-                database=DatabaseConfig.DATABASE,
-                port=DatabaseConfig.PORT,
-                autocommit=False,
-                raise_on_warnings=False
+            cls._pool = pool.SimpleConnectionPool(
+                minconn=SupabaseConfig.POOL_MIN_SIZE,
+                maxconn=SupabaseConfig.POOL_MAX_SIZE,
+                host=SupabaseConfig.HOST,
+                user=SupabaseConfig.USER,
+                password=SupabaseConfig.PASSWORD,
+                database=SupabaseConfig.DATABASE,
+                port=SupabaseConfig.PORT,
+                connect_timeout=10
             )
-            logger.info("[OK] Database connection pool created")
-        except mysql.connector.Error as err:
+            logger.info("[OK] Supabase connection pool created")
+        except psycopg2.Error as err:
             logger.error(f"[ERROR] Failed to create connection pool: {err}")
             raise
     
@@ -76,54 +72,63 @@ class DatabaseConnection:
     def get_connection(cls):
         """Get connection from pool"""
         try:
-            conn = cls._pool.get_connection()
+            conn = cls._pool.getconn()
             logger.debug("[OK] Got connection from pool")
             return conn
-        except mysql.connector.Error as err:
+        except psycopg2.Error as err:
             logger.error(f"[ERROR] Failed to get connection: {err}")
             raise
+    
+    @classmethod
+    def return_connection(cls, conn):
+        """Return connection to pool"""
+        if cls._pool:
+            cls._pool.putconn(conn)
     
     @classmethod
     def close_all_connections(cls):
         """Close all connections in pool"""
         if cls._pool:
-            logger.info("[OK] Closing all database connections")
+            cls._pool.closeall()
+            logger.info("[OK] All database connections closed")
 
-class DatabaseManager:
+class SupabaseDatabaseManager:
     """
-    Manager for database operations
+    Manager for Supabase database operations
     Handles inserting orders, items, and updating analytics
+    Uses safe batch inserts (50 orders per batch) to avoid timeouts
     """
     
     def __init__(self):
         """Initialize database manager"""
-        self.db = DatabaseConnection()
+        self.db = SupabaseConnection()
         self.orders_inserted = 0
         self.items_inserted = 0
         self.errors = []
     
     def test_connection(self):
-        """Test database connectivity"""
+        """Test Supabase connectivity"""
         try:
             conn = self.db.get_connection()
             cursor = conn.cursor()
             cursor.execute("SELECT 1")
             result = cursor.fetchone()
             cursor.close()
-            conn.close()
+            self.db.return_connection(conn)
             
-            logger.info("[OK] Database connection test successful")
+            logger.info("[OK] Supabase connection test successful")
             return True
-        except mysql.connector.Error as err:
-            logger.error(f"[ERROR] Database connection test failed: {err}")
+        except psycopg2.Error as err:
+            logger.error(f"[ERROR] Supabase connection test failed: {err}")
             return False
     
     def insert_orders(self, orders_df):
         """
-        Insert orders into database
+        Insert orders into Supabase in SAFE batches
+        Uses direct SQL INSERT to avoid timeouts
         
         Args:
-            orders_df: DataFrame with order data
+            orders_df: DataFrame with order data (max 50 orders)
             
         Returns:
             (num_inserted, num_failed)
@@ -139,19 +144,23 @@ class DatabaseManager:
         insert_count = 0
         error_count = 0
         
+        # Bulk insert query for PostgreSQL
         insert_query = """
         INSERT INTO orders (
             order_id, customer_id, customer_segment, order_datetime, 
             order_date, order_time, total_amount, payment_method, 
             order_status, delivery_city, delivery_date, num_items, 
             is_simulated, is_historical
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES %s
+        ON CONFLICT (order_id) DO NOTHING
         """
         
         try:
+            # Build VALUES tuples
+            values = []
             for idx, row in orders_df.iterrows():
                 try:
-                    cursor.execute(insert_query, (
+                    value_tuple = (
                         int(row['order_id']),
                         int(row['customer_id']),
                         str(row['customer_segment']),
@@ -164,22 +173,21 @@ class DatabaseManager:
                         str(row['delivery_city']),
                         row['delivery_date'] if pd.notna(row['delivery_date']) else None,
                         int(row['num_items']),
-                        int(row['is_simulated']),
-                        int(row['is_historical'])
-                    ))
-                    insert_count += 1
-                    
-                except mysql.connector.Error as err:
+                        bool(row['is_simulated']),
+                        bool(row['is_historical'])
+                    )
+                    values.append(value_tuple)
+                except Exception as e:
                     error_count += 1
-                    error_msg = f"Row {idx}: {err}"
-                    self.errors.append(error_msg)
-                    logger.error(error_msg)
+                    logger.error(f"[ERROR] Row {idx}: {e}")
             
-            conn.commit()
-            logger.info(f"[OK] Inserted {insert_count} orders into database")
-            
-            if error_count > 0:
-                logger.warning(f"[WARN] {error_count} orders failed to insert")
+            # Execute bulk insert
+            if values:
+                from psycopg2.extras import execute_values
+                execute_values(cursor, insert_query, values, fetch=False)
+                conn.commit()
+                insert_count = len(values)
+                logger.info(f"[OK] Inserted {insert_count} orders into Supabase")
             
             self.orders_inserted = insert_count
             return insert_count, error_count
@@ -191,14 +199,14 @@ class DatabaseManager:
         
         finally:
             cursor.close()
-            conn.close()
+            self.db.return_connection(conn)
     
     def insert_order_items(self, items_df):
         """
-        Insert order items into database
+        Insert order items into Supabase in SAFE batches
         
         Args:
-            items_df: DataFrame with item data
+            items_df: DataFrame with item data (max 100 items)
             
         Returns:
             (num_inserted, num_failed)
@@ -218,13 +226,16 @@ class DatabaseManager:
         INSERT INTO order_items (
             item_id, order_id, product_id, product_name, category, 
             quantity, unit_price, discount_percent, gst_rate, item_total
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES %s
+        ON CONFLICT (item_id) DO NOTHING
         """
         
         try:
+            # Build VALUES tuples
+            values = []
             for idx, row in items_df.iterrows():
                 try:
-                    cursor.execute(insert_query, (
+                    value_tuple = (
                         int(row['item_id']),
                         int(row['order_id']),
                         int(row['product_id']),
@@ -235,20 +246,19 @@ class DatabaseManager:
                         int(row['discount_percent']),
                         float(row['gst_rate']),
                         float(row['item_total'])
-                    ))
-                    insert_count += 1
-                    
-                except mysql.connector.Error as err:
+                    )
+                    values.append(value_tuple)
+                except Exception as e:
                     error_count += 1
-                    error_msg = f"Item {idx}: {err}"
-                    self.errors.append(error_msg)
-                    logger.error(error_msg)
+                    logger.error(f"[ERROR] Item {idx}: {e}")
             
-            conn.commit()
-            logger.info(f"[OK] Inserted {insert_count} items into database")
-            
-            if error_count > 0:
-                logger.warning(f"[WARN] {error_count} items failed to insert")
+            # Execute bulk insert
+            if values:
+                from psycopg2.extras import execute_values
+                execute_values(cursor, insert_query, values, fetch=False)
+                conn.commit()
+                insert_count = len(values)
+                logger.info(f"[OK] Inserted {insert_count} items into Supabase")
             
             self.items_inserted = insert_count
             return insert_count, error_count
@@ -260,33 +270,35 @@ class DatabaseManager:
         
         finally:
             cursor.close()
-            conn.close()
+            self.db.return_connection(conn)
     
     def load_master_data(self):
-        """Load reference data (products, cities, customers) into database"""
+        """Load reference data (products, cities) into Supabase"""
         
         logger.info("[INFO] Loading master data...")
         
         try:
             # Load from CSVs
-            products_df = pd.read_csv('../data/products_catalog.csv')
-            cities_df = pd.read_csv('../data/cities.csv')
-            customers_df = pd.read_csv('../data/customers_base.csv')
+            products_df = pd.read_csv('data/products_catalog.csv')
+            cities_df = pd.read_csv('data/cities.csv')
             
             conn = self.db.get_connection()
             cursor = conn.cursor()
             
             # Insert products
             products_query = """
-            INSERT IGNORE INTO products (
+            INSERT INTO products (
                 product_id, product_name, category, mrp, selling_price,
                 price_range_min, price_range_max, initial_stock, rating,
                 reviews_count, gst_rate, category_weight
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ) VALUES %s
+            ON CONFLICT (product_id) DO NOTHING
             """
             
+            # Build product values
+            product_values = []
             for _, row in products_df.iterrows():
-                cursor.execute(products_query, (
+                product_values.append((
                     int(row['product_id']),
                     str(row['product_name']),
                     str(row['category']),
@@ -301,18 +313,24 @@ class DatabaseManager:
                     int(row['category_weight']) if pd.notna(row['category_weight']) else 0
                 ))
             
-            conn.commit()
-            logger.info(f"[OK] Loaded {len(products_df)} products")
+            if product_values:
+                from psycopg2.extras import execute_values
+                execute_values(cursor, products_query, product_values, fetch=False)
+                conn.commit()
+                logger.info(f"[OK] Loaded {len(product_values)} products")
             
             # Insert cities
             cities_query = """
-            INSERT IGNORE INTO cities (
+            INSERT INTO cities (
                 city_id, city_name, state, population_weight, metro
-            ) VALUES (%s, %s, %s, %s, %s)
+            ) VALUES %s
+            ON CONFLICT (city_id) DO NOTHING
             """
             
+            # Build city values
+            city_values = []
             for _, row in cities_df.iterrows():
-                cursor.execute(cities_query, (
+                city_values.append((
                     int(row['city_id']),
                     str(row['city_name']),
                     str(row['state']),
@@ -320,32 +338,14 @@ class DatabaseManager:
                     str(row['metro'])
                 ))
             
-            conn.commit()
-            logger.info(f"[OK] Loaded {len(cities_df)} cities")
-            
-            # Insert customers
-            customers_query = """
-            INSERT IGNORE INTO customers (
-                customer_id, customer_segment, city, registration_date,
-                is_repeat_customer, loyalty_tier
-            ) VALUES (%s, %s, %s, %s, %s, %s)
-            """
-            
-            for _, row in customers_df.iterrows():
-                cursor.execute(customers_query, (
-                    int(row['customer_id']),
-                    str(row['customer_segment']),
-                    str(row['city']),
-                    pd.to_datetime(row['registration_date']).date(),
-                    str(row['is_repeat_customer']),
-                    str(row['loyalty_tier'])
-                ))
-            
-            conn.commit()
-            logger.info(f"[OK] Loaded {len(customers_df)} customers")
+            if city_values:
+                from psycopg2.extras import execute_values
+                execute_values(cursor, cities_query, city_values, fetch=False)
+                conn.commit()
+                logger.info(f"[OK] Loaded {len(city_values)} cities")
             
             cursor.close()
-            conn.close()
+            self.db.return_connection(conn)
             
             return True
         
@@ -361,65 +361,36 @@ class DatabaseManager:
             cursor.execute("SELECT COUNT(*) FROM orders")
             count = cursor.fetchone()[0]
             cursor.close()
-            conn.close()
+            self.db.return_connection(conn)
             return count
         except Exception as err:
             logger.error(f"[ERROR] Failed to get order count: {err}")
             return 0
-    
-    def log_ingestion(self, orders_count, items_count, status, error_msg=None):
-        """Log data ingestion event"""
-        try:
-            conn = self.db.get_connection()
-            cursor = conn.cursor()
-            
-            insert_query = """
-            INSERT INTO ingestion_log (
-                ingestion_date, orders_inserted, items_inserted, status, error_message
-            ) VALUES (%s, %s, %s, %s, %s)
-            """
-            
-            cursor.execute(insert_query, (
-                datetime.now().date(),
-                orders_count,
-                items_count,
-                status,
-                error_msg
-            ))
-            
-            conn.commit()
-            cursor.close()
-            conn.close()
-            
-            logger.info(f"[OK] Logged ingestion event")
-        
-        except Exception as err:
-            logger.error(f"[ERROR] Failed to log ingestion: {err}")
 
 # MAIN - Test
 if __name__ == "__main__":
     print("=" * 70)
-    print("DATABASE CONNECTION TEST")
+    print("SUPABASE CONNECTION TEST")
     print("=" * 70)
     
-    db_manager = DatabaseManager()
+    db_manager = SupabaseDatabaseManager()
     
     # Test connection
-    print("\n1. Testing database connection...")
+    print("\n1. Testing Supabase connection...")
     if db_manager.test_connection():
-        print("[SUCCESS] Database is accessible")
+        print("[SUCCESS] Supabase is accessible")
     else:
-        print("[FAILED] Cannot connect to database")
-        print(f"   Config: {DatabaseConfig.HOST}:{DatabaseConfig.PORT}")
-        print(f"   Database: {DatabaseConfig.DATABASE}")
-        print(f"   User: {DatabaseConfig.USER}")
+        print("[FAILED] Cannot connect to Supabase")
+        print(f"   Config: {SupabaseConfig.HOST}:{SupabaseConfig.PORT}")
+        print(f"   Database: {SupabaseConfig.DATABASE}")
+        print(f"   User: {SupabaseConfig.USER}")
         sys.exit(1)
     
     # Check order count
     print("\n2. Checking existing data...")
     order_count = db_manager.get_order_count()
-    print(f"[OK] Total orders in database: {order_count:,}")
+    print(f"[OK] Total orders in Supabase: {order_count:,}")
     
     print("\n" + "=" * 70)
-    print("[INFO] Database manager ready")
+    print("[INFO] Supabase database manager ready")
     print("=" * 70)
