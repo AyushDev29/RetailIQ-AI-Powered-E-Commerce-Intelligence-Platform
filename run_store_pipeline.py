@@ -62,15 +62,15 @@ def main():
     cutoff = datetime.now(IST)
     stage = "connect"
     try:
-        with psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
-                              application_name="retailiq_store_pipeline") as connection:
-            stage = "initialize"
-            initialize(connection, simulator, start)
-            stage = "ingest"
-            hours = 0
-            while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
-                hours += 1
-                print(f"Committed store hour {hours}", flush=True)
+        connection = psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
+                                      application_name="retailiq_store_pipeline")
+        stage = "initialize"
+        initialize(connection, simulator, start)
+        stage = "ingest"
+        hours = 0
+        while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
+            hours += 1
+            print(f"Committed store hour {hours}", flush=True)
         print(f"Completed. Committed {hours} hour(s) for {store.store_id}.")
     except psycopg2.Error as exc:
         code = f" (PostgreSQL code {exc.pgcode})" if exc.pgcode else ""
