@@ -1,87 +1,24 @@
-# Deployment Guide - GitHub Actions Scheduler
+# Supabase and GitHub Actions
 
-## Setup Instructions
+The store workflow creates the `retailiq` PostgreSQL schema and writes simulated store data there. Existing e-commerce tables are left in place.
 
-### Step 1: Push Code to GitHub
+## Configure the connection
 
-```bash
-cd c:\projects\aiml project2
-git add .
-git commit -m "Add daily simulator with Supabase integration"
-git push -u origin main
-```
+1. In the new Supabase project, open **Connect** and select **Session pooler**. GitHub-hosted runners generally need the IPv4-compatible pooler.
+2. Copy the complete connection string with the database password filled in. Keep it private.
+3. In the GitHub repository, open **Settings → Secrets and variables → Actions** and create the repository secret `SUPABASE_DB_URL` with that string.
+4. Open **Actions → RetailIQ Store Simulation → Run workflow** for the first run. An optional `start_date` in YYYY-MM-DD format starts a backfill when no checkpoint exists. The default starts at today's store opening.
 
-### Step 2: Add GitHub Secrets
+The workflow runs at 10:00 through 22:00 India time each day, after each completed store hour. GitHub may delay scheduled runs. Each invocation processes up to 48 completed hours, so interrupted runs can catch up. Use the manual `max_hours` input to change the limit for a backfill.
 
-Go to: **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret**
+## Data and restart behavior
 
-Add these secrets (from your `.env` file):
+The tables are `retailiq.stores`, `products`, `transactions`, `transaction_items`, `inventory_movements`, `hourly_traffic`, `simulator_state` and `ingested_windows`. Each hour and its checkpoint are committed together. The next run resumes from the checkpoint.
 
-| Secret Name | Value |
-|------------|-------|
-| `DB_HOST` | `db.mnmslgcxkldjlulvdsqr.supabase.co` |
-| `DB_PORT` | `5432` |
-| `DB_USER` | `postgres` |
-| `DB_PASSWORD` | `ayush@292006` |
-| `DB_NAME` | `postgres` |
+A changed catalog, seed or store configuration requires a deliberate state migration or a new store ID. The pipeline stops on a mismatch to avoid mixing incompatible histories.
 
-### Step 3: Verify Workflow
+## Local run
 
-1. Go to **Actions** tab in GitHub
-2. Click **Daily Sales Data Generation**
-3. Click **Run workflow** to test immediately
-4. Check if it succeeds ✅
+Install `requirements-store.txt` and set `SUPABASE_DB_URL` in the process environment or local `.env` before running `python run_store_pipeline.py`. Environment variables take precedence. The local `simulate_store.py` command continues to generate files only.
 
-### Step 4: Schedule Customization
-
-Edit `.github/workflows/daily_simulator.yml` to change run time:
-
-```yaml
-on:
-  schedule:
-    - cron: '0 0 * * *'  # 00:00 UTC daily
-    # Examples:
-    # '0 2 * * *'   = 2 AM UTC
-    # '0 */6 * * *' = Every 6 hours
-```
-
-## How It Works
-
-1. **GitHub Actions runs at scheduled time** (00:00 UTC daily)
-2. **Clones your repository**
-3. **Installs Python dependencies**
-4. **Runs: `python insert_to_db.py`**
-5. **Simulator generates realistic sales data**
-6. **Data inserted to Supabase in safe 50-order batches**
-7. **Saves CSV backup to artifacts** (30 days)
-8. **Sends failure notification if error occurs**
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Workflow won't trigger | Check cron syntax at crontab.guru |
-| Connection failed | Verify GitHub Secrets are correct |
-| Timeout | Reduce batch size in `insert_to_db.py` |
-| Data not in DB | Check Supabase connection logs |
-
-## Cost
-
-**100% FREE**
-- 2,000 free GitHub Actions minutes per month
-- Our daily run: ~10 minutes
-- Enough for 200 days of daily runs
-
-## Monitoring
-
-```bash
-# View last run logs
-gh run list --repo AyushDev29/RetailIQ-AI-Powered-E-Commerce-Intelligence-Platform
-
-# View specific run
-gh run view <run-id> --log
-```
-
----
-
-**Once set up, your simulator runs automatically every day! ✅**
+[Supabase connection methods](https://supabase.com/docs/guides/database/connecting-to-postgres) and [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule) describe connection and scheduling details.

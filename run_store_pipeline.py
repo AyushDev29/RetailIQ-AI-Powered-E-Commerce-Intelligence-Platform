@@ -1,0 +1,63 @@
+"""Generate completed store hours and commit them to Supabase PostgreSQL."""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from datetime import date, datetime
+
+from simulator.store_simulator import IST, ROOT, Store, StoreSimulator, load_catalog
+
+
+def main():
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env", override=False)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--start-date", default=os.getenv("RETAILIQ_START_DATE") or None,
+                        help="Initial date in YYYY-MM-DD format. Used only when no checkpoint exists.")
+    parser.add_argument("--max-hours", type=int, default=os.getenv("RETAILIQ_MAX_HOURS") or "48",
+                        help="Maximum completed hours to process in this run")
+    parser.add_argument("--store-id", default="MUM001")
+    args = parser.parse_args()
+    if not 1 <= args.max_hours <= 1000:
+        parser.error("--max-hours must be between 1 and 1000")
+    try:
+        start_day = date.fromisoformat(args.start_date) if args.start_date else datetime.now(IST).date()
+    except ValueError:
+        parser.error("--start-date must use YYYY-MM-DD")
+    dsn = os.getenv("SUPABASE_DB_URL", "").strip()
+    if not dsn or "[YOUR" in dsn.upper():
+        parser.error("Set SUPABASE_DB_URL to the new project's complete connection string")
+
+    import psycopg2
+    from database.store_uploader import initialize, ingest_next_hour
+
+    store = Store(store_id=args.store_id)
+    simulator = StoreSimulator(load_catalog(), store)
+    start = datetime.combine(start_day, datetime.min.time(), tzinfo=IST).replace(hour=store.opens)
+    cutoff = datetime.now(IST)
+    try:
+        with psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
+                              application_name="retailiq_store_pipeline") as connection:
+            initialize(connection, simulator, start)
+            hours = 0
+            while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
+                hours += 1
+                print(f"Committed store hour {hours}", flush=True)
+        print(f"Completed. Committed {hours} hour(s) for {store.store_id}.")
+    except psycopg2.Error as exc:
+        code = f" (PostgreSQL code {exc.pgcode})" if exc.pgcode else ""
+        print(f"Database operation failed{code}. Check the connection secret and database availability.",
+              file=sys.stderr)
+        return 1
+    except (ValueError, RuntimeError) as exc:
+        print(f"Pipeline stopped: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if "connection" in locals():
+            connection.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
