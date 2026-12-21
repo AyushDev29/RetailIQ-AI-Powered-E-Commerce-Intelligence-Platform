@@ -3,7 +3,7 @@ name: RetailIQ Store Simulation
 on:
   schedule:
     # 10:10 through 22:10 India time, after each open hour finishes.
-    - cron: '40 4-16 * * *'
+  - cron: '45 4-16 * * *'
   workflow_dispatch:
     inputs:
       start_date:
