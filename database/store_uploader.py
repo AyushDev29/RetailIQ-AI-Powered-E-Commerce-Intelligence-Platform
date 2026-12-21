@@ -62,9 +62,11 @@ def insert_rows(cursor, table, columns, rows, on_conflict=""):
 
 
 def initialize(connection, simulator: StoreSimulator, start):
+    print("Initializing database schema", flush=True)
     with connection:
         with connection.cursor() as cursor:
             cursor.execute(SCHEMA.read_text(encoding="utf-8"))
+    print("Schema ready. Initializing store and catalog", flush=True)
     store = simulator.store
     initial = simulator.initial_state(start)
     with connection:
@@ -81,6 +83,7 @@ def initialize(connection, simulator: StoreSimulator, start):
             cursor.execute("SELECT state FROM retailiq.simulator_state WHERE store_id = %s FOR UPDATE",
                            (store.store_id,))
             simulator.validate_state(cursor.fetchone()[0])
+            print("Store state ready. Loading product catalog", flush=True)
             products = [product_row(p) for p in simulator.products]
             insert_rows(cursor, "products", PRODUCT_COLUMNS, products, "ON CONFLICT (sku) DO NOTHING")
             cursor.execute(f"SELECT {', '.join(PRODUCT_COLUMNS)} FROM retailiq.products WHERE sku = ANY(%s)",
@@ -91,6 +94,7 @@ def initialize(connection, simulator: StoreSimulator, start):
                                  for col in PRODUCT_COLUMNS)
                 if stored.get(product["sku"]) != expected:
                     raise ValueError(f"Catalog differs from stored SKU {product['sku']}. Migrate the catalog first.")
+    print("Database initialization complete", flush=True)
 
 
 def ingest_next_hour(connection, simulator: StoreSimulator, cutoff: datetime) -> bool:

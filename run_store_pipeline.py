@@ -13,6 +13,12 @@ def database_failure_reason(exc):
     """Return a fixed diagnostic label without printing connection details."""
     message = str(exc).lower()
     reasons = (
+        (("can't adapt type",), "a generated value could not be converted for PostgreSQL"),
+        (("no results to fetch",), "a query returned no result to fetch"),
+        (("not all arguments converted", "tuple index out of range", "placeholders but"), "query parameters did not match the SQL placeholders"),
+        (("can't execute an empty query",), "an empty query was submitted"),
+        (("syntax error",), "PostgreSQL reported a SQL syntax error"),
+        (("permission denied",), "PostgreSQL denied an operation"),
         (("could not translate host name", "name or service not known", "getaddrinfo failed"), "host name resolution failed"),
         (("timeout expired", "timed out", "connection timeout"), "connection timed out"),
         (("connection refused",), "connection refused"),
