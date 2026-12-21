@@ -9,6 +9,24 @@ from datetime import date, datetime
 from simulator.store_simulator import IST, ROOT, Store, StoreSimulator, load_catalog
 
 
+def database_failure_reason(exc):
+    """Return a fixed diagnostic label without printing connection details."""
+    message = str(exc).lower()
+    reasons = (
+        (("could not translate host name", "name or service not known", "getaddrinfo failed"), "host name resolution failed"),
+        (("timeout expired", "timed out", "connection timeout"), "connection timed out"),
+        (("connection refused",), "connection refused"),
+        (("password authentication failed", "authentication failed"), "database authentication failed"),
+        (("does not exist",), "database or database object does not exist"),
+        (("ssl", "tls", "certificate"), "encrypted connection failed"),
+        (("network is unreachable", "no route to host"), "database network route unavailable"),
+    )
+    for patterns, reason in reasons:
+        if any(pattern in message for pattern in patterns):
+            return reason
+    return "unclassified database error"
+
+
 def main():
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env", override=False)
@@ -36,10 +54,13 @@ def main():
     simulator = StoreSimulator(load_catalog(), store)
     start = datetime.combine(start_day, datetime.min.time(), tzinfo=IST).replace(hour=store.opens)
     cutoff = datetime.now(IST)
+    stage = "connect"
     try:
         with psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
                               application_name="retailiq_store_pipeline") as connection:
+            stage = "initialize"
             initialize(connection, simulator, start)
+            stage = "ingest"
             hours = 0
             while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
                 hours += 1
@@ -47,7 +68,8 @@ def main():
         print(f"Completed. Committed {hours} hour(s) for {store.store_id}.")
     except psycopg2.Error as exc:
         code = f" (PostgreSQL code {exc.pgcode})" if exc.pgcode else ""
-        print(f"Database operation failed{code}. Check the connection secret and database availability.",
+        print(f"Database operation failed during {stage}{code}. Reason: {database_failure_reason(exc)}. "
+              f"Error type: {type(exc).__name__}.",
               file=sys.stderr)
         return 1
     except (ValueError, RuntimeError) as exc:
