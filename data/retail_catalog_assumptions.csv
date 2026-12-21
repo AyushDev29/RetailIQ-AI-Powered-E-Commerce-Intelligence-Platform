@@ -1,0 +1,98 @@
+sku,department,category,brand,product_name,pack_size,unit,mrp_inr,store_price_inr,shelf_life_days,temperature_zone,starting_stock,demand_weight,price_basis
+A0001,Fresh Produce,Vegetables,Unbranded,Onion,1,kg,48,42,14,ambient,650,2.2,Illustrative Mumbai estimate
+A0002,Fresh Produce,Vegetables,Unbranded,Tomato,500,g,35,30,5,ambient,500,2.0,Illustrative Mumbai estimate
+A0003,Fresh Produce,Vegetables,Unbranded,Potato,1,kg,45,38,21,ambient,600,1.9,Illustrative Mumbai estimate
+A0004,Fresh Produce,Fruit,Unbranded,Banana,1,dozen,70,58,4,ambient,250,1.2,Illustrative Mumbai estimate
+A0005,Fresh Produce,Fruit,Unbranded,Apple,4,pc,160,138,10,chilled,200,0.8,Illustrative Mumbai estimate
+A0006,Food & Staples,Flour,Aashirvaad,Aashirvaad Shudh Chakki Atta,5,kg,295,268,180,ambient,400,1.9,Illustrative Mumbai estimate
+A0007,Food & Staples,Rice,India Gate,India Gate Classic Basmati Rice,1,kg,230,199,540,ambient,300,0.9,Illustrative Mumbai estimate
+A0008,Food & Staples,Rice,DMart Premia,DMart Premia Basmati Rice,1,kg,170,145,540,ambient,350,0.8,Illustrative Mumbai estimate
+A0009,Food & Staples,Pulses,Tata Sampann,Tata Sampann Toor Dal,1,kg,230,199,365,ambient,400,1.2,Illustrative Mumbai estimate
+A0010,Food & Staples,Pulses,Tata Sampann,Tata Sampann Moong Dal,1,kg,210,185,365,ambient,300,0.9,Illustrative Mumbai estimate
+A0011,Food & Staples,Sugar,Madhur,Madhur Refined Sugar,1,kg,60,52,730,ambient,450,1.2,Illustrative Mumbai estimate
+A0012,Edible Oils,Cooking Oil,Fortune,Fortune Sunlite Sunflower Oil,1,L,175,155,365,ambient,350,1.5,Illustrative Mumbai estimate
+A0013,Edible Oils,Cooking Oil,Saffola,Saffola Gold Oil,1,L,210,185,365,ambient,260,0.9,Illustrative Mumbai estimate
+A0014,Edible Oils,Ghee,Amul,Amul Pure Ghee,1,L,720,665,365,ambient,160,0.6,Illustrative Mumbai estimate
+A0015,Packaged Food,Biscuits,Parle,Parle G Biscuits,800,g,100,80,180,ambient,450,1.4,Illustrative Mumbai estimate
+A0016,Packaged Food,Biscuits,Britannia,Britannia Good Day Butter Cookies,200,g,40,35,180,ambient,420,1.2,Illustrative Mumbai estimate
+A0017,Packaged Food,Snacks,Haldiram's,Haldiram's Aloo Bhujia,200,g,75,65,180,ambient,350,1.1,Illustrative Mumbai estimate
+A0018,Packaged Food,Chocolate,Cadbury,Cadbury Dairy Milk,60,g,70,60,180,ambient,280,0.8,Illustrative Mumbai estimate
+A0019,Packaged Food,Chocolate,Ferrero Rocher,Ferrero Rocher 12 Piece Pack,150,g,650,570,270,ambient,80,0.15,Illustrative Mumbai estimate
+A0020,Packaged Food,Pasta,Barilla,Barilla Penne Rigate,500,g,400,345,730,ambient,100,0.2,Illustrative Mumbai estimate
+A0021,Packaged Food,Spread,Nutella,Nutella Hazelnut Spread,350,g,440,389,365,ambient,140,0.35,Illustrative Mumbai estimate
+A0022,Packaged Food,Sauce,Heinz,Heinz Tomato Ketchup,500,g,180,155,365,ambient,200,0.45,Illustrative Mumbai estimate
+A0023,Packaged Food,Breakfast Cereal,Quaker,Quaker Oats,1,kg,310,255,365,ambient,220,0.6,Illustrative Mumbai estimate
+A0024,Packaged Food,Frozen,McCain,McCain French Fries,420,g,180,150,180,frozen,120,0.4,Illustrative Mumbai estimate
+A0026,Dairy & Chilled,Curd,Amul,Amul Masti Dahi,400,g,45,40,10,chilled,300,1.2,Illustrative Mumbai estimate
+A0028,Dairy & Chilled,Ice Cream,Amul,Amul Vanilla Ice Cream,750,ml,180,160,120,frozen,100,0.4,Illustrative Mumbai estimate
+A0029,Beverages,Tea,Wagh Bakri,Wagh Bakri Premium Tea,500,g,330,285,365,ambient,240,0.7,Illustrative Mumbai estimate
+A0031,Beverages,Juice,Maaza,Maaza Mango Drink,600,ml,35,30,180,ambient,400,0.9,Illustrative Mumbai estimate
+A0032,Personal Care,Soap,Lifebuoy,Lifebuoy Total Soap Multipack,4,bar,160,138,730,ambient,280,1.0,Illustrative Mumbai estimate
+A0033,Personal Care,Toothpaste,Colgate,Colgate Strong Teeth Toothpaste,200,g,135,119,730,ambient,250,0.9,Illustrative Mumbai estimate
+A0034,Personal Care,Shampoo,Dove,Dove Daily Moisture Shampoo,340,ml,360,295,730,ambient,180,0.5,Illustrative Mumbai estimate
+A0035,Personal Care,Hair Oil,Parachute,Parachute Coconut Oil,300,ml,125,110,730,ambient,220,0.6,Illustrative Mumbai estimate
+A0036,Personal Care,Sanitary Care,Whisper,Whisper Ultra Clean Pads,15,pc,125,108,730,ambient,220,0.6,Illustrative Mumbai estimate
+A0037,Baby Care,Diapers,Pampers,Pampers All Round Protection Pants,42,pc,699,599,730,ambient,100,0.3,Illustrative Mumbai estimate
+A0038,Baby Care,Baby Wash,Johnson's,Johnson's Baby Shampoo,200,ml,190,165,730,ambient,140,0.3,Illustrative Mumbai estimate
+A0039,Home Care,Cleaners,Harpic,Harpic Power Plus Toilet Cleaner,500,ml,120,102,730,ambient,220,0.8,Illustrative Mumbai estimate
+A0040,Home Care,Dishwashing,Vim,Vim Lemon Dishwash Bar,300,g,35,30,730,ambient,330,1.0,Illustrative Mumbai estimate
+A0041,Home Care,Laundry,Tide,Tide Plus Detergent Powder,1,kg,150,128,730,ambient,250,0.8,Illustrative Mumbai estimate
+A0042,Home Care,Cleaners,Lizol,Lizol Disinfectant Floor Cleaner,1,L,250,215,730,ambient,170,0.5,Illustrative Mumbai estimate
+A0043,Kitchenware,Drinkware,Borosil,Borosil Glass Tumbler Set,6,pc,499,379,3650,ambient,70,0.2,Illustrative Mumbai estimate
+A0044,Kitchenware,Cookware,Hawkins,Hawkins Classic Pressure Cooker 3 L,1,pc,2300,1890,3650,ambient,45,0.1,Illustrative Mumbai estimate
+A0045,Home Textiles,Bath,Spaces,Spaces Cotton Bath Towel,1,pc,699,479,3650,ambient,90,0.2,Illustrative Mumbai estimate
+A0046,Home Textiles,Bedding,Spaces,Spaces Cotton Double Bedsheet Set,1,set,1499,999,3650,ambient,65,0.15,Illustrative Mumbai estimate
+A0047,Apparel,Men's Basics,DMart,Men's Cotton T-Shirt,1,pc,299,199,3650,ambient,130,0.35,Illustrative Mumbai estimate
+A0048,Apparel,Women's Basics,DMart,Women's Cotton Kurti,1,pc,599,399,3650,ambient,100,0.3,Illustrative Mumbai estimate
+A0049,Apparel,Kidswear,DMart,Kids' Cotton T-Shirt,1,pc,249,169,3650,ambient,100,0.25,Illustrative Mumbai estimate
+A0050,Footwear,Sandals,Bata,Bata Everyday Sandals,1,pair,799,599,3650,ambient,60,0.15,Illustrative Mumbai estimate
+A0051,Stationery,Notebooks,Classmate,Classmate Notebook,1,pc,80,65,3650,ambient,240,0.5,Illustrative Mumbai estimate
+A0052,Stationery,Pens,Reynolds,Reynolds Ball Pens,5,pc,50,42,3650,ambient,200,0.4,Illustrative Mumbai estimate
+A0053,Toys & Games,Games,Funskool,Funskool Snakes and Ladders,1,game,399,299,3650,ambient,55,0.12,Illustrative Mumbai estimate
+A0054,Small Appliances,Kitchen,Philips,Philips Electric Kettle 1.5 L,1,pc,1795,1399,3650,ambient,35,0.08,Illustrative Mumbai estimate
+A0055,Seasonal,Festive,DMart,Decorative String Lights,1,set,299,199,3650,ambient,80,0.1,Illustrative Mumbai estimate
+A0056,Fresh Produce,Vegetables,Unbranded,Green Chilli,250,g,25,20,5,chilled,200,0.8,Illustrative Mumbai estimate
+A0057,Fresh Produce,Vegetables,Unbranded,Carrot,500,g,45,38,7,chilled,240,1.0,Illustrative Mumbai estimate
+A0058,Fresh Produce,Vegetables,Unbranded,Spinach Bunch,1,bunch,25,20,3,chilled,180,0.7,Illustrative Mumbai estimate
+A0059,Fresh Produce,Fruit,Unbranded,Orange,1,kg,120,99,10,chilled,190,0.8,Illustrative Mumbai estimate
+A0060,Food & Staples,Flour,Pillsbury,Pillsbury Chakki Fresh Atta,5,kg,310,275,180,ambient,230,1.0,Illustrative Mumbai estimate
+A0061,Food & Staples,Rice,Dawat,Dawat Super Basmati Rice,5,kg,990,720,540,ambient,150,0.5,Illustrative Mumbai estimate
+A0062,Food & Staples,Pulses,DMart Premia,DMart Premia Moong Dal,1,kg,195,165,365,ambient,260,0.8,Illustrative Mumbai estimate
+A0063,Food & Staples,Spices,MDH,MDH Garam Masala,100,g,120,105,540,ambient,230,0.7,Illustrative Mumbai estimate
+A0064,Food & Staples,Spices,Everest,Everest Chilli Powder,200,g,115,98,540,ambient,280,0.8,Illustrative Mumbai estimate
+A0065,Edible Oils,Cooking Oil,Dhara,Dhara Mustard Oil,1,L,270,239,365,ambient,250,0.9,Illustrative Mumbai estimate
+A0066,Packaged Food,Pickles,Mother's Recipe,Mother's Recipe Mango Pickle,500,g,160,135,365,ambient,170,0.5,Illustrative Mumbai estimate
+A0067,Packaged Food,Sauce,Maggi,Maggi Rich Tomato Ketchup,500,g,135,115,365,ambient,250,0.7,Illustrative Mumbai estimate
+A0068,Packaged Food,Biscuits,Parle,Parle Hide & Seek Chocolate Chip Cookies,200,g,60,48,180,ambient,260,0.8,Illustrative Mumbai estimate
+A0069,Packaged Food,Snacks,ITC,Bingo Mad Angles Achaari Masti,56,g,20,18,180,ambient,320,0.9,Illustrative Mumbai estimate
+A0070,Packaged Food,Chocolate,Cadbury,Cadbury Silk Dairy Milk,60,g,150,125,180,ambient,150,0.35,Illustrative Mumbai estimate
+A0071,Packaged Food,Chocolate,Kinder,Kinder Joy,20,g,50,45,270,ambient,140,0.4,Illustrative Mumbai estimate
+A0072,Packaged Food,Pasta,Del Monte,Del Monte Elbow Pasta,500,g,180,150,540,ambient,140,0.4,Illustrative Mumbai estimate
+A0073,Packaged Food,Spread,Sundrop,Sundrop Peanut Butter Creamy,462,g,320,275,365,ambient,150,0.45,Illustrative Mumbai estimate
+A0074,Packaged Food,Chocolate,Lindt,Lindt Excellence Dark Chocolate,100,g,450,399,365,ambient,50,0.1,Illustrative Mumbai estimate
+A0075,Edible Oils,Cooking Oil,Borges,Borges Extra Virgin Olive Oil,1,L,1900,1299,540,ambient,45,0.12,Illustrative Mumbai estimate
+A0076,Dairy & Chilled,Milk,Nandini,Nandini Toned Milk,500,ml,28,27,3,chilled,350,1.1,Illustrative Mumbai estimate
+A0077,Dairy & Chilled,Paneer,Amul,Amul Malai Paneer,200,g,100,92,12,chilled,200,0.9,Illustrative Mumbai estimate
+A0078,Packaged Food,Bread,Britannia,Britannia White Sandwich Bread,400,g,45,42,5,ambient,320,1.2,Illustrative Mumbai estimate
+A0079,Packaged Food,Frozen,McCain,McCain Aloo Tikki,400,g,140,119,180,frozen,150,0.5,Illustrative Mumbai estimate
+A0080,Beverages,Coffee,Bru,Bru Instant Coffee,100,g,430,365,540,ambient,140,0.45,Illustrative Mumbai estimate
+A0081,Beverages,Juice,Real,Real Mixed Fruit Juice,1,L,120,99,270,ambient,230,0.65,Illustrative Mumbai estimate
+A0082,Personal Care,Soap,Dove,Dove Cream Beauty Bathing Bar,125,g,90,78,730,ambient,200,0.6,Illustrative Mumbai estimate
+A0083,Personal Care,Toothpaste,Sensodyne,Sensodyne Fresh Mint Toothpaste,100,g,175,155,730,ambient,160,0.4,Illustrative Mumbai estimate
+A0084,Personal Care,Skincare,Nivea,Nivea Body Lotion,400,ml,399,339,730,ambient,130,0.3,Illustrative Mumbai estimate
+A0085,Personal Care,Shampoo,Clinic Plus,Clinic Plus Strong & Long Shampoo,180,ml,120,105,730,ambient,190,0.6,Illustrative Mumbai estimate
+A0086,Personal Care,Handwash,Dettol,Dettol Liquid Handwash,200,ml,105,90,730,ambient,180,0.6,Illustrative Mumbai estimate
+A0087,Baby Care,Diapers,MamyPoko,MamyPoko Pants Medium,30,pc,499,429,730,ambient,110,0.35,Illustrative Mumbai estimate
+A0088,Baby Care,Wipes,Himalaya,Himalaya Baby Wipes,72,pc,180,155,730,ambient,130,0.35,Illustrative Mumbai estimate
+A0089,Home Care,Cleaners,Lizol,Lizol Citrus Floor Cleaner,500,ml,120,105,730,ambient,220,0.65,Illustrative Mumbai estimate
+A0090,Home Care,Air Care,Godrej,Godrej Aer Air Freshener,240,ml,270,229,730,ambient,100,0.3,Illustrative Mumbai estimate
+A0091,Kitchenware,Storage,Milton,Milton Plastic Storage Container,1,pc,240,175,3650,ambient,95,0.2,Illustrative Mumbai estimate
+A0092,Kitchenware,Cookware,Prestige,Prestige Stainless Steel Saucepan,1,pc,850,649,3650,ambient,60,0.15,Illustrative Mumbai estimate
+A0093,Home Textiles,Bath,DMart,DMart Cotton Hand Towel,1,pc,129,89,3650,ambient,130,0.25,Illustrative Mumbai estimate
+A0094,Apparel,Women's Basics,DMart,Women's Cotton Leggings,1,pc,299,199,3650,ambient,110,0.3,Illustrative Mumbai estimate
+A0095,Apparel,Men's Basics,DMart,Men's Cotton Track Pants,1,pc,699,449,3650,ambient,80,0.2,Illustrative Mumbai estimate
+A0096,Footwear,Slippers,Bata,Bata Rubber Slippers,1,pair,399,299,3650,ambient,75,0.2,Illustrative Mumbai estimate
+A0097,Stationery,Notebooks,Classmate,Classmate Long Notebook,1,pc,120,95,3650,ambient,190,0.4,Illustrative Mumbai estimate
+A0098,Stationery,Art,DOMS,DOMS Colour Pencils Set,12,pc,120,95,3650,ambient,110,0.25,Illustrative Mumbai estimate
+A0099,Small Appliances,Kitchen,Prestige,Prestige Mixer Grinder 750 W,1,pc,4500,3199,3650,ambient,25,0.06,Illustrative Mumbai estimate
+A0100,Seasonal,Festive,DMart,Decorative Gift Wrap,1,roll,99,69,3650,ambient,110,0.2,Illustrative Mumbai estimate
