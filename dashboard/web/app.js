@@ -355,7 +355,8 @@ function navigate(view) {
       // branches that have company simulation snapshots.
       $('store-select').value = '';
     }
-    load();
+    if (view === 'ai') render();
+    else load();
   } else {
     render();
   }
@@ -366,7 +367,7 @@ async function load() {
   $('refresh').classList.add('spinning');
   const store = $('store-select').value, period = $('period-select').value;
   try {
-    const response = await fetch('/api/dashboard?' + new URLSearchParams({ store, period }));
+    const response = await fetch('/api/dashboard?' + new URLSearchParams({ store, period, view: state.view }));
     const data = await response.json();
     if (request !== state.request) return;
     if (!response.ok) throw new Error(data.error || 'Could not load data.');
@@ -409,4 +410,4 @@ $('store-select').addEventListener('change', () => { state.zone = ''; load(); })
 $('period-select').addEventListener('change', load);
 $('refresh').addEventListener('click', load);
 load();
-setInterval(() => { if (!document.hidden) load(); }, 60000);
+setInterval(() => { if (!document.hidden && state.view !== 'ai') load(); }, 60000);

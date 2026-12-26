@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+from threading import Lock
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -23,6 +24,32 @@ def main():
         from dotenv import load_dotenv
         load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
+    db_url = os.getenv("SUPABASE_DB_URL", "").strip()
+    db_pool = None
+    db_pool_lock = Lock()
+
+    def get_db_connection():
+        nonlocal db_pool
+        if db_pool is None:
+            with db_pool_lock:
+                if db_pool is None:
+                    from psycopg2.pool import ThreadedConnectionPool
+                    db_pool = ThreadedConnectionPool(
+                        1, 4, db_url, connect_timeout=8, sslmode="require",
+                        application_name="retailiq_dashboard",
+                    )
+        return db_pool.getconn()
+
+    def release_db_connection(connection):
+        if db_pool is None:
+            return
+        try:
+            connection.rollback()
+        except Exception:
+            db_pool.putconn(connection, close=True)
+        else:
+            db_pool.putconn(connection)
+
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *handler_args, **kwargs):
             super().__init__(*handler_args, directory=str(WEB), **kwargs)
@@ -34,8 +61,11 @@ def main():
             query = parse_qs(url.query)
             period = query.get("period", ["day"])[0]
             store = query.get("store", [""])[0] or None
-            if period not in ("day", "week", "all"):
-                return self.send_json(400, {"error": "Choose a valid date range."})
+            view = query.get("view", ["overview"])[0]
+            if period not in ("day", "week", "all") or view not in {
+                "overview", "sales", "inventory", "company", "ai"
+            }:
+                return self.send_json(400, {"error": "Choose a valid dashboard view and date range."})
             try:
                 if args.company_demo:
                     from .company_demo import company_demo_dashboard
@@ -44,16 +74,13 @@ def main():
                     from .demo import demo_dashboard
                     data = demo_dashboard(store, period)
                 else:
-                    import psycopg2
-                    dsn = os.getenv("SUPABASE_DB_URL", "").strip()
-                    if not dsn:
+                    if not db_url:
                         return self.send_json(503, {"error": "SUPABASE_DB_URL is missing from the project .env file."})
-                    connection = psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
-                                                  application_name="retailiq_dashboard")
+                    connection = get_db_connection()
                     try:
-                        data = read_dashboard(connection, store, period)
+                        data = read_dashboard(connection, store, period, view)
                     finally:
-                        connection.close()
+                        release_db_connection(connection)
                 self.send_json(200, data)
             except ValueError:
                 self.send_json(400, {"error": "The selected store is unavailable."})
@@ -82,6 +109,8 @@ def main():
         pass
     finally:
         server.server_close()
+        if db_pool is not None:
+            db_pool.closeall()
 
 
 if __name__ == "__main__":
