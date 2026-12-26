@@ -103,6 +103,11 @@ select { border: 0; color: var(--ink); background: transparent; padding: 5px 2px
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .panel h2, .panel h3 { font-size: 17px; letter-spacing: -.6px; font-weight: 700; line-height: 1.2; }
 .panel-head p, .muted { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.quick-findings { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+.quick-findings .panel { display: flex; flex-direction: column; gap: 8px; }
+.finding-label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.quick-findings strong { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.quick-findings p { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .legend-key { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .legend-key i { width: 8px; height: 8px; border-radius: 3px; background: #13866d; }
 .chart { position: relative; min-height: 160px; }
@@ -188,6 +193,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .hero-copy { padding: 19px 19px 0; }
   .floor-art svg { max-height: 200px; }
   .panel-grid { grid-template-columns: 1fr; }
+  .quick-findings { grid-template-columns: 1fr; }
   .kpi { padding: 12px; }
   .kpi-value { font-size: 23px; }
   .page-footer { flex-direction: column; }

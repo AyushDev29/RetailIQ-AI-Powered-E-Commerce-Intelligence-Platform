@@ -111,22 +111,48 @@ function spark(values) {
 function kpis(data) {
   const m = data.metrics, previous = data.previous;
   const cards = [
-    ['Net revenue', 'wallet', 'revenue', compact(m.revenue), '#087d68', '#e0f3e8'],
-    ['Sales bills', 'receipt', 'sales', num(m.sales), '#487fa9', '#e4f0f8'],
-    ['Visitors', 'people', 'visitors', num(m.visitors), '#9a7131', '#faf0db'],
-    ['Returns', 'return', 'returns', num(m.returns), '#8b6cad', '#f1eafa'],
+    ['Sales after refunds', 'wallet', 'revenue', compact(m.revenue), '#087d68', '#e0f3e8', 'Sales value after discounts and returns'],
+    ['Completed purchases', 'receipt', 'sales', num(m.sales), '#487fa9', '#e4f0f8', 'Number of completed sales bills'],
+    ['Store visitors', 'people', 'visitors', num(m.visitors), '#9a7131', '#faf0db', 'Visitors recorded by the simulator'],
+    ['Returns', 'return', 'returns', num(m.returns), '#8b6cad', '#f1eafa', 'Purchases returned during this period'],
   ];
   return '<div class="section-label"><h2>Performance snapshot</h2><span>' + esc(data.anchor) + ' · IST</span></div><div class="kpi-grid">' +
-    cards.map(([label, symbol, key, value, accent, tint]) => {
+    cards.map(([label, symbol, key, value, accent, tint, explanation]) => {
       const prev = previous && Number(previous[key]);
       const change = prev > 0 ? (Number(m[key]) - prev) / prev * 100 : null;
       const comparison = change === null ? 'Selected period' :
         '<span class="change ' + (change < 0 ? 'down' : '') + '">' + (change >= 0 ? '+' : '') + change.toFixed(1) + '%</span> vs prior period';
       return '<article class="kpi" style="--accent:' + accent + ';--tint:' + tint + '">' +
         (key === 'revenue' || key === 'sales' ? spark(data.series.map(s => Number(s[key]))) : '') +
-        '<div class="kpi-top"><span class="kpi-icon">' + icon(symbol) + '</span>' + label + '</div>' +
+        '<div class="kpi-top" title="' + esc(explanation) + '"><span class="kpi-icon">' + icon(symbol) + '</span>' + label + '</div>' +
         '<div class="kpi-value">' + value + '</div><div class="kpi-bottom">' + comparison + '</div></article>';
     }).join('') + '</div>';
+}
+
+function quickFindings(data) {
+  const previous = data.previous;
+  let salesTitle = 'Not enough history yet';
+  let salesText = 'A comparison will appear after an earlier matching period is available.';
+  if (previous && Number(previous.revenue) > 0) {
+    const change = (Number(data.metrics.revenue) - Number(previous.revenue)) / Number(previous.revenue) * 100;
+    salesTitle = 'Sales ' + (change >= 0 ? 'up ' : 'down ') + Math.abs(change).toFixed(1) + '%';
+    salesText = 'Compared with the previous matching period.';
+  }
+  const top = data.products?.[0];
+  const productTitle = top ? top.name : 'No product sales yet';
+  const productText = top ? num(top.units) + ' sold · ' + money(top.revenue) + ' in sales' : 'Product findings appear after sales are recorded.';
+  const inventory = data.inventory || [];
+  const low = inventory.filter(lowStock).length;
+  const out = inventory.filter(p => Number(p.stock) <= 0).length;
+  const stockTitle = inventory.length ? (out ? out + ' products out of stock' : low ? low + ' products need restocking' : 'Stock looks healthy')
+    : num(data.metrics.returns) + ' returns recorded';
+  const stockText = inventory.length ? (out ? 'No units are recorded on hand for these products.' : low ? 'Stock is at or below one quarter of the target.' : 'No products are below the low-stock threshold.')
+    : 'Purchases returned during the selected period.';
+  return '<div class="section-label"><h2>Quick takeaways</h2><span>What the selected data says</span></div>' +
+    '<div class="panel-grid quick-findings"><article class="panel"><span class="finding-label">Sales change</span><strong>' + esc(salesTitle) +
+    '</strong><p>' + esc(salesText) + '</p></article><article class="panel"><span class="finding-label">Top product by sales</span><strong>' +
+    esc(productTitle) + '</strong><p>' + esc(productText) + '</p></article><article class="panel"><span class="finding-label">Stock / returns</span><strong>' +
+    esc(stockTitle) + '</strong><p>' + esc(stockText) + '</p></article></div>';
 }
 
 function chart(data) {
@@ -157,7 +183,7 @@ function chart(data) {
     const label = data.period === 'day' ? raw.slice(11,16) : raw.slice(5,10);
     return '<text x="' + x(i) + '" y="' + (h-10) + '" text-anchor="middle" fill="#708177" font-size="11">' + esc(label) + '</text>';
   }).join('');
-  return '<div class="chart" id="revenue-chart"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Net revenue trend">' +
+  return '<div class="chart" id="revenue-chart"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Sales trend">' +
     '<defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#41a989" stop-opacity=".32"/><stop offset="1" stop-color="#41a989" stop-opacity=".02"/></linearGradient></defs>' +
     grid + '<path d="' + line + ' L' + pts[pts.length-1][0] + ',' + y(lo) + ' L' + pts[0][0] + ',' + y(lo) + ' Z" fill="url(#chartFill)"/>' +
     '<path d="' + line + '" fill="none" stroke="#13866d" stroke-width="3" stroke-linecap="round"/>' + labels +
@@ -179,23 +205,23 @@ function mix(data) {
       esc(d.name) + '</span><b>' + (Number(d.revenue) / total * 100).toFixed(0) + '%</b></div>').join('') + '</div>';
 }
 function charts(data) {
-  return '<div class="panel-grid"><section class="panel"><div class="panel-head"><div><h2>Revenue trend</h2><p>' +
-    (data.period === 'day' ? 'Net revenue by hour · IST' : 'Net revenue by day · IST') +
+  return '<div class="panel-grid"><section class="panel"><div class="panel-head"><div><h2>Sales trend</h2><p>' +
+    (data.period === 'day' ? 'Sales value by hour · IST' : 'Sales value by day · IST') +
     '</p></div><span class="legend-key"><i></i> Revenue</span></div>' + chart(data) +
-    '</section><section class="panel"><div class="panel-head"><div><h2>Department mix</h2><p>Share of positive net revenue</p></div></div>' +
+    '</section><section class="panel"><div class="panel-head"><div><h2>Sales by department</h2><p>Each department’s share of sales value</p></div></div>' +
     mix(data) + '</section></div>';
 }
 function lowStock(item) { return Number(item.stock) <= Number(item.target) * .25; }
 function productTable(products) {
   if (!products.length) return '<div class="empty">No product sales in this period.</div>';
-  return '<div class="table-scroll"><table><thead><tr><th>Product</th><th>Department</th><th class="number">Units</th><th class="number">Net revenue</th></tr></thead><tbody>' +
+  return '<div class="table-scroll"><table><thead><tr><th>Product</th><th>Department</th><th class="number">Units sold</th><th class="number">Sales value</th></tr></thead><tbody>' +
     products.map(p => '<tr><td><strong>' + esc(p.name) + '</strong><small>' + esc(p.brand) + '</small></td><td>' +
       esc(p.department) + '</td><td class="number">' + num(p.units) + '</td><td class="number">' + money(p.revenue) + '</td></tr>').join('') +
     '</tbody></table></div>';
 }
 function watch(data) {
   const low = data.inventory.filter(lowStock).slice(0, 5);
-  return '<section class="panel"><div class="panel-head"><div><h2>Stock watch</h2><p>At or below 25% of target</p></div></div>' +
+  return '<section class="panel"><div class="panel-head"><div><h2>Products to restock</h2><p>Products with one quarter or less of their target stock</p></div></div>' +
     (low.length ? low.map(p => '<div class="stock-row"><span class="stock-icon">' + icon('alert') + '</span><div class="stock-text"><strong>' +
       esc(p.name) + '</strong><span>' + esc(p.department) + '</span></div><span class="stock-num">' + num(p.stock) + ' left</span></div>').join('') :
       '<div class="empty">No low-stock products in the latest records.</div>') + '</section>';
@@ -259,10 +285,10 @@ function companyPage(data) {
     'Run the company simulation to populate this view.</p></div></section>';
   const snapshots = company.snapshots, sum = key => snapshots.reduce((n,s) => n + Number(s.summary[key] || 0), 0);
   const totals = [
-    ['Cash balance', money(sum('cash_paise') / 100), 'wallet'],
-    ['Operating result', money(sum('operating_result_paise') / 100), 'chart'],
-    ['Open orders', num(sum('open_orders')), 'box'],
-    ['Staff on shift', num(sum('cashiers') + sum('floor_staff')), 'people'],
+    ['Estimated cash', money(sum('cash_paise') / 100), 'wallet'],
+    ['Estimated profit', money(sum('operating_result_paise') / 100), 'chart'],
+    ['Orders on the way', num(sum('open_orders')), 'box'],
+    ['Staff planned', num(sum('cashiers') + sum('floor_staff')), 'people'],
   ];
   const departments = [...new Set(company.events.map(e => e.department))].sort();
   const timeline = events => events.length ? events.map(e => '<div class="event-row"><span class="event-dept">' +
@@ -278,8 +304,8 @@ function companyPage(data) {
     '">' + esc(o.status) + '</span></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No purchase orders yet.</div>';
   return '<div class="section-label"><h2>Company position</h2><span>Latest state · ' + snapshots.length + ' branches</span></div>' +
     '<div class="kpi-grid">' + totals.map(([label,value,symbol]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8">' +
-      '<div class="kpi-top"><span class="kpi-icon">' + icon(symbol) + '</span>' + label + '</div><div class="kpi-value">' +
-      value + '</div><div class="kpi-bottom">Latest branch snapshots</div></article>').join('') + '</div>' +
+      '<div class="kpi-top" title="' + esc(({ 'Estimated cash': 'Simulated cash available across the selected branches', 'Estimated profit': 'Revenue minus estimated goods, staff and waste costs', 'Orders on the way': 'Approved purchase orders not yet received', 'Staff planned': 'Cashiers and floor staff planned in the latest snapshots' })[label]) + '"><span class="kpi-icon">' + icon(symbol) + '</span>' + label + '</div><div class="kpi-value">' +
+      value + '</div><div class="kpi-bottom">Across latest branch records</div></article>').join('') + '</div>' +
     '<section class="panel table-panel"><div class="panel-head"><div><h2>Branch operations</h2><p>Since company simulation started</p></div></div>' +
     '<div class="table-scroll"><table><thead><tr><th>Branch</th><th class="number">Revenue</th><th class="number">Wages</th>' +
     '<th class="number">Waste</th><th>Manager mode</th></tr></thead><tbody>' + snapshots.map(s => '<tr><td><strong>' +
@@ -334,8 +360,8 @@ function bindContent() {
 function render() {
   const d = state.data;
   if (!d) return;
-  if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + charts(d) + detailPanels(d);
-  if (state.view === 'sales') $('content').innerHTML = kpis(d) + charts(d) + '<section class="panel table-panel"><div class="panel-head"><div><h2>Top products</h2><p>Ranked by net revenue</p></div></div>' + productTable(d.products) + '</section>' + paymentPanel(d);
+  if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + quickFindings(d) + charts(d) + detailPanels(d);
+  if (state.view === 'sales') $('content').innerHTML = kpis(d) + quickFindings(d) + charts(d) + '<section class="panel table-panel"><div class="panel-head"><div><h2>Top products</h2><p>Ranked by sales value</p></div></div>' + productTable(d.products) + '</section>' + paymentPanel(d);
   if (state.view === 'inventory') $('content').innerHTML = inventoryPage(d);
   if (state.view === 'company') $('content').innerHTML = companyPage(d);
   if (state.view === 'ai') $('content').innerHTML = aiPage();
