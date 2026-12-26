@@ -66,6 +66,8 @@ def initialize(connection, simulator: StoreSimulator, start):
     with connection:
         with connection.cursor() as cursor:
             cursor.execute(SCHEMA.read_text(encoding="utf-8"))
+            if getattr(simulator, "company_enabled", False):
+                cursor.execute((SCHEMA.parent / "company_schema.sql").read_text(encoding="utf-8"))
     print("Schema ready. Initializing store and catalog", flush=True)
     store = simulator.store
     initial = simulator.initial_state(start)
@@ -109,6 +111,8 @@ def ingest_next_hour(connection, simulator: StoreSimulator, cutoff: datetime) ->
                 raise RuntimeError("Store state was not initialized")
             state = result[0]
             simulator.validate_state(state)
+            if "company" in state and not getattr(simulator, "company_enabled", False):
+                raise ValueError("This store uses company simulation. Continue with --company.")
             stamp = datetime.fromisoformat(state["next_hour"])
             if stamp + timedelta(hours=1) > cutoff:
                 return False
@@ -117,6 +121,8 @@ def ingest_next_hour(connection, simulator: StoreSimulator, cutoff: datetime) ->
             insert_rows(cursor, "transaction_items", ITEM_COLUMNS, rows["transaction_items"])
             insert_rows(cursor, "inventory_movements", MOVEMENT_COLUMNS, rows["inventory_movements"])
             insert_rows(cursor, "hourly_traffic", TRAFFIC_COLUMNS, rows["hourly_traffic"])
+            if getattr(simulator, "company_enabled", False):
+                persist_company_hour(cursor, store_id, stamp, simulator.last_report)
             cursor.execute(
                 "INSERT INTO retailiq.ingested_windows (store_id, hour_start, row_counts) VALUES (%s, %s, %s)",
                 (store_id, stamp, Json({key: len(value) for key, value in rows.items()})),
@@ -126,3 +132,27 @@ def ingest_next_hour(connection, simulator: StoreSimulator, cutoff: datetime) ->
                 (Json(state), store_id),
             )
     return True
+
+
+def persist_company_hour(cursor, store_id, stamp, report):
+    """Save decisions in the same transaction as POS rows and the checkpoint."""
+    cursor.execute(
+        "INSERT INTO retailiq.company_hourly (store_id, hour_start, summary) VALUES (%s, %s, %s)",
+        (store_id, stamp, Json(report["summary"])),
+    )
+    if report["events"]:
+        execute_values(cursor,
+            "INSERT INTO retailiq.company_events "
+            "(event_id, store_id, hour_start, department, kind, title, details) VALUES %s",
+            [(e["event_id"], store_id, stamp, e["department"], e["kind"], e["title"],
+              Json(e["details"])) for e in report["events"]], page_size=500,
+        )
+    if report["orders"]:
+        execute_values(cursor,
+            "INSERT INTO retailiq.company_orders "
+            "(order_id, store_id, sku, quantity, unit_cost_paise, total_paise, placed_at, due_at, status, supplier_id, supplier_name) "
+            "VALUES %s ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status",
+            [(o["order_id"], store_id, o["sku"], o["quantity"], o["unit_cost_paise"], o["total_paise"],
+              o["placed"], o["due"], o["status"], o["supplier_id"], o["supplier_name"])
+             for o in report["orders"]], page_size=500,
+        )

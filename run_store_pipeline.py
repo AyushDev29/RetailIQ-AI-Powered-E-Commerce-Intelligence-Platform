@@ -41,8 +41,24 @@ def main():
                         help="Initial date in YYYY-MM-DD format. Used only when no checkpoint exists.")
     parser.add_argument("--max-hours", type=int, default=os.getenv("RETAILIQ_MAX_HOURS") or "48",
                         help="Maximum completed hours to process in this run")
-    parser.add_argument("--store-id", default="MUM001")
+    parser.add_argument("--store-id", default=None)
+    parser.add_argument("--company", action="store_true", help="Enable department decisions")
+    parser.add_argument("--stores", help="Comma-separated company branch IDs")
+    parser.add_argument("--ollama-model", help="Optional locally installed Ollama manager model")
     args = parser.parse_args()
+    from simulator.store_profiles import COMPANY_STORES, DEFAULT_COMPANY_STORES
+    if args.stores and (not args.company or args.store_id):
+        parser.error("--stores requires --company and cannot be combined with --store-id")
+    if args.ollama_model and (not args.company or "cloud" in args.ollama_model.lower()):
+        parser.error("--ollama-model requires --company and a local model")
+    if args.company:
+        ids = args.stores.split(",") if args.stores else ([args.store_id] if args.store_id else DEFAULT_COMPANY_STORES)
+        ids = [s.strip() for s in ids]
+        if not ids or len(set(ids)) != len(ids) or any(s not in COMPANY_STORES for s in ids):
+            parser.error("Choose unique company branch IDs: " + ", ".join(COMPANY_STORES))
+        stores = [COMPANY_STORES[s] for s in ids]
+    else:
+        stores = [Store(store_id=args.store_id or "MUM001")]
     if not 1 <= args.max_hours <= 1000:
         parser.error("--max-hours must be between 1 and 1000")
     try:
@@ -56,22 +72,27 @@ def main():
     import psycopg2
     from database.store_uploader import initialize, ingest_next_hour
 
-    store = Store(store_id=args.store_id)
-    simulator = StoreSimulator(load_catalog(), store)
-    start = datetime.combine(start_day, datetime.min.time(), tzinfo=IST).replace(hour=store.opens)
+    catalog = load_catalog()
     cutoff = datetime.now(IST)
     stage = "connect"
     try:
         connection = psycopg2.connect(dsn, connect_timeout=20, sslmode="require",
                                       application_name="retailiq_store_pipeline")
-        stage = "initialize"
-        initialize(connection, simulator, start)
-        stage = "ingest"
-        hours = 0
-        while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
-            hours += 1
-            print(f"Committed store hour {hours}", flush=True)
-        print(f"Completed. Committed {hours} hour(s) for {store.store_id}.")
+        for store in stores:
+            if args.company:
+                from simulator.company import CompanySimulator
+                simulator = CompanySimulator(catalog, store, model=args.ollama_model)
+            else:
+                simulator = StoreSimulator(catalog, store)
+            start = datetime.combine(start_day, datetime.min.time(), tzinfo=IST).replace(hour=store.opens)
+            stage = "initialize"
+            initialize(connection, simulator, start)
+            stage = "ingest"
+            hours = 0
+            while hours < args.max_hours and ingest_next_hour(connection, simulator, cutoff):
+                hours += 1
+                print(f"Committed {store.store_id} hour {hours}", flush=True)
+            print(f"Completed. Committed {hours} hour(s) for {store.store_id}.")
     except psycopg2.Error as exc:
         code = f" (PostgreSQL code {exc.pgcode})" if exc.pgcode else ""
         print(f"Database operation failed during {stage}{code}. Reason: {database_failure_reason(exc)}. "
