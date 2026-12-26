@@ -1,11 +1,15 @@
 name: RetailIQ Company Simulation
 
 on:
+  schedule:
+    # Catch up the previous completed store day each morning in India.
+    - cron: '17 7 * * *'
+      timezone: 'Asia/Kolkata'
   workflow_dispatch:
     inputs:
       max_hours:
-        description: 'Maximum completed hours per branch for this pilot'
-        default: '2'
+        description: 'Maximum completed hours per branch'
+        default: '13'
         required: false
         type: string
       stores:
@@ -37,6 +41,6 @@ jobs:
       - name: Simulate and store company hours
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          RETAILIQ_MAX_HOURS: ${{ inputs.max_hours || '2' }}
+          RETAILIQ_MAX_HOURS: ${{ inputs.max_hours || '48' }}
           RETAILIQ_COMPANY_STORES: ${{ inputs.stores || 'MUM101' }}
         run: python run_store_pipeline.py --company --stores "$RETAILIQ_COMPANY_STORES"
