@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RetailIQ · Store intelligence</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 42 42" aria-hidden="true">
+        <path d="M21 2 39 12 21 22 3 12Z" fill="#a5e9c8"/>
+        <path d="m3 16 18 10 18-10v8L21 34 3 24Z" fill="#57c79c"/>
+        <path d="m3 28 18 10 18-10v5L21 43 3 33Z" fill="#299e7e"/>
+      </svg>
+      <div><strong>RetailIQ</strong><span>Store intelligence</span></div>
+    </div>
+    <div class="nav-caption">WORKSPACE</div>
+    <nav aria-label="Dashboard sections">
+      <button class="nav-item active" data-view="overview"><span data-icon="grid"></span>Overview</button>
+      <button class="nav-item" data-view="sales"><span data-icon="chart"></span>Sales analytics</button>
+      <button class="nav-item" data-view="inventory"><span data-icon="box"></span>Inventory</button>
+      <button class="nav-item" data-view="company"><span data-icon="layers"></span>Company agents</button>
+      <button class="nav-item" data-view="ai"><span data-icon="spark"></span>AI insights <small>Soon</small></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="connection"><span class="status-dot" id="connection-dot"></span><div><strong id="connection-title">Connecting</strong><span id="connection-detail">Retail data source</span></div></div>
+      <div class="sidebar-foot">RETAIL OPERATIONS</div>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><span data-icon="layers"></span><span>Workspace</span><b>/</b><strong id="crumb">Overview</strong></div>
+      <div class="top-actions"><span class="source-badge" id="source-badge"><i></i> Connecting</span><button class="icon-button" id="refresh" title="Refresh data" aria-label="Refresh data"><span data-icon="refresh"></span></button></div>
+    </header>
+    <main>
+      <div class="page-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> RETAIL OPERATIONS</div><h1 id="page-title">Store overview</h1><p id="page-subtitle">A clear view of your store’s performance.</p></div>
+        <div class="filters" id="filters">
+          <label class="select-wrap"><span data-icon="pin"></span><select id="store-select" aria-label="Store"><option value="">All stores</option></select></label>
+          <label class="select-wrap"><span data-icon="calendar"></span><select id="period-select" aria-label="Date range"><option value="day">Latest day</option><option value="week">Last 7 days</option><option value="all">All time</option></select></label>
+        </div>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <div id="content" aria-live="polite"><div class="loading-card">Loading store data…</div></div>
+      <footer class="page-footer"><span>RetailIQ · Store operations</span><span id="freshness">Waiting for data</span></footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -177,6 +177,17 @@ class StoreSimulator:
     def _stock(self, state: dict, sku: str) -> int:
         return sum(lot["qty"] for lot in state["lots"][sku])
 
+    def promotions_for_hour(self, state, stamp, sale_event):
+        """Default promotions for the original single-store simulation."""
+        promo = {}
+        for p in self.products:
+            prng = random.Random(seed_for(self.seed, stamp.date(), p.sku, "promotion"))
+            promo[p.sku] = prng.choices([0, 5, 10, 15], weights=[82, 10, 6, 2] if not sale_event else [55, 25, 15, 5])[0]
+        return promo
+
+    def adjust_buyers(self, state, stamp, buyers):
+        return buyers
+
     def _movement(self, state, rows, stamp, sku, batch, kind, qty, reference):
         rows.append({
             "movement_id": f"{reference}-{len(rows):07d}",
@@ -286,11 +297,8 @@ class StoreSimulator:
         if 0 < conversion < 1:
             conversion = min(1.0, max(0.0, conversion + rng.uniform(-0.035, 0.035)))
         buyers = sum(rng.random() < conversion for _ in range(visitors))
-
-        promo = {}
-        for p in self.products:
-            prng = random.Random(seed_for(self.seed, stamp.date(), p.sku, "promotion"))
-            promo[p.sku] = prng.choices([0, 5, 10, 15], weights=[82, 10, 6, 2] if not sale_event else [55, 25, 15, 5])[0]
+        buyers = self.adjust_buyers(state, stamp, buyers)
+        promo = self.promotions_for_hour(state, stamp, sale_event)
         pools = self._pools_for_day(stamp.date(), promo)
 
         sale_count = 0
