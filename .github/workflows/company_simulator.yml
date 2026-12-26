@@ -13,8 +13,8 @@ on:
         required: false
         type: string
       stores:
-        description: 'Starter branch IDs, comma-separated'
-        default: 'MUM101'
+        description: 'Company branch IDs, comma-separated'
+        default: 'MUM101,DEL101,BLR101'
         required: true
         type: string
 
@@ -42,5 +42,5 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           RETAILIQ_MAX_HOURS: ${{ inputs.max_hours || '48' }}
-          RETAILIQ_COMPANY_STORES: ${{ inputs.stores || 'MUM101' }}
+          RETAILIQ_COMPANY_STORES: ${{ inputs.stores || 'MUM101,DEL101,BLR101' }}
         run: python run_store_pipeline.py --company --stores "$RETAILIQ_COMPANY_STORES"

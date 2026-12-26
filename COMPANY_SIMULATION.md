@@ -73,15 +73,15 @@ the checkpoint are committed together for each hour.
 ## Automation and storage
 
 The `company_simulator.yml` workflow runs once daily at **7:17 AM India time**
-for `MUM101`. It catches up completed store hours from the saved checkpoint, up to
-48 hours per scheduled run. Manual runs default to one branch and 13 hours. GitHub
+for `MUM101`, `DEL101` and `BLR101`. Each branch has its own state and checkpoint.
+It catches up completed store hours from each saved checkpoint, up to 48 hours per
+scheduled run. Manual runs default to these three branches and 13 hours. GitHub
 may delay scheduled runs, and the workflow must be on the repository's default
 branch for the schedule to run.
 
 The older `daily_simulator.yml` workflow is manual-only, so `MUM001` will no longer
-generate rows automatically. Its existing Supabase data is kept. After several
-reliable Mumbai company runs, add Delhi and Bengaluru gradually and measure
-database growth.
+generate rows automatically. Its existing Supabase data is kept. Check each
+branch's first ingestion and database growth before adding further branches.
 
 Three additional branches increase storage and compute use. Measure database
 growth before adding more branches. Archive older training history to Parquet when
