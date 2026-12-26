@@ -21,24 +21,45 @@ def read_dashboard(connection, store=None, period="day"):
             cursor.execute(sql, params)
             return [dict(row) for row in cursor.fetchall()]
 
-        stores = rows("SELECT store_id, city FROM retailiq.stores ORDER BY store_id")
+        company_ready = rows(
+            "SELECT to_regclass('retailiq.company_hourly') IS NOT NULL AS ready"
+        )[0]["ready"]
+        if company_ready:
+            stores = rows("""
+                SELECT s.store_id, s.city
+                FROM retailiq.stores s
+                WHERE EXISTS (
+                    SELECT 1 FROM retailiq.company_hourly c WHERE c.store_id = s.store_id
+                )
+                ORDER BY s.store_id
+            """)
+        else:
+            stores = rows("SELECT store_id, city FROM retailiq.stores ORDER BY store_id")
+        # Keep the dashboard usable before the first company branch is initialized.
+        if not stores and company_ready:
+            stores = rows("SELECT store_id, city FROM retailiq.stores ORDER BY store_id")
         if store and store not in {s["store_id"] for s in stores}:
             raise ValueError("Unknown store")
+        scope_stores = [s["store_id"] for s in stores]
         latest = rows("""
             SELECT max(hour_start) AS latest_hour, max(ingested_at) AS updated
             FROM retailiq.ingested_windows
-            WHERE (%(store)s::text IS NULL OR store_id = %(store)s)
-        """, {"store": store})[0]
+            WHERE store_id = ANY(%(scope_stores)s)
+              AND (%(store)s::text IS NULL OR store_id = %(store)s)
+        """, {"store": store, "scope_stores": scope_stores})[0]
         anchor = (latest["latest_hour"] or datetime.now(IST)).astimezone(IST).date()
         end = datetime.combine(anchor + timedelta(days=1), time.min, IST)
         start = None if period == "all" else end - timedelta(days=7 if period == "week" else 1)
-        params = {"store": store, "start": start, "end": end}
+        params = {"store": store, "scope_stores": scope_stores, "start": start, "end": end}
         tx_filter = """
-            (%(store)s::text IS NULL OR t.store_id = %(store)s)
+            t.store_id = ANY(%(scope_stores)s)
+            AND (%(store)s::text IS NULL OR t.store_id = %(store)s)
             AND (%(start)s::timestamptz IS NULL OR t.occurred_at >= %(start)s)
             AND t.occurred_at < %(end)s
         """
         traffic_filter = """
+            store_id = ANY(%(scope_stores)s)
+            AND
             (%(store)s::text IS NULL OR store_id = %(store)s)
             AND (%(start)s::timestamptz IS NULL OR hour_start >= %(start)s)
             AND hour_start < %(end)s
@@ -97,7 +118,8 @@ def read_dashboard(connection, store=None, period="day"):
             WITH balances AS (
                 SELECT store_id, sku, sum(quantity_change) AS stock
                 FROM retailiq.inventory_movements
-                WHERE (%(store)s::text IS NULL OR store_id = %(store)s)
+                WHERE store_id = ANY(%(scope_stores)s)
+                  AND (%(store)s::text IS NULL OR store_id = %(store)s)
                 GROUP BY store_id, sku
             )
             SELECT p.sku, p.product_name AS name, p.brand, p.department,
@@ -105,10 +127,9 @@ def read_dashboard(connection, store=None, period="day"):
             FROM balances l JOIN retailiq.products p ON p.sku = l.sku
             GROUP BY p.sku, p.product_name, p.brand, p.department, p.target_stock
             ORDER BY (sum(l.stock)::numeric / greatest(p.target_stock * count(*), 1)), p.product_name
-        """, {"store": store})
+        """, {"store": store, "scope_stores": scope_stores})
         company = None
-        exists = rows("SELECT to_regclass('retailiq.company_hourly') IS NOT NULL AS ready")[0]["ready"]
-        if exists:
+        if company_ready:
             snapshots = rows("""
                 SELECT DISTINCT ON (store_id) store_id, hour_start, summary
                 FROM retailiq.company_hourly
