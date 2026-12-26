@@ -342,13 +342,23 @@ function render() {
   bindContent();
 }
 function navigate(view) {
+  const previousView = state.view;
   state.view = view;
   const [crumb, title, subtitle] = views[view];
   $('crumb').textContent = crumb; $('page-title').textContent = title; $('page-subtitle').textContent = subtitle;
   $('filters').hidden = view === 'ai';
   $('filters').style.display = view === 'ai' ? 'none' : '';
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  render();
+  if (view !== previousView) {
+    if (view === 'company') {
+      // Company view needs an unfiltered fetch so its selector can list only
+      // branches that have company simulation snapshots.
+      $('store-select').value = '';
+    }
+    load();
+  } else {
+    render();
+  }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 async function load() {
@@ -361,9 +371,14 @@ async function load() {
     if (request !== state.request) return;
     if (!response.ok) throw new Error(data.error || 'Could not load data.');
     state.data = data;
-    $('store-select').innerHTML = '<option value="">All stores</option>' + data.stores.map(s =>
+    const companyIds = new Set((data.company?.snapshots || []).map(s => s.store_id));
+    const visibleStores = state.view === 'company'
+      ? data.stores.filter(s => companyIds.has(s.store_id))
+      : data.stores;
+    const allLabel = state.view === 'company' ? 'All company branches' : 'All stores';
+    $('store-select').innerHTML = '<option value="">' + allLabel + '</option>' + visibleStores.map(s =>
       '<option value="' + esc(s.store_id) + '">' + esc(s.city) + ' · ' + esc(s.store_id) + '</option>').join('');
-    $('store-select').value = store;
+    $('store-select').value = visibleStores.some(s => s.store_id === store) ? store : '';
     const demo = data.mode === 'demo';
     $('source-badge').className = 'source-badge' + (demo ? ' demo' : '');
     $('source-badge').innerHTML = '<i></i> ' + (demo ? 'Sample data' : 'Supabase connected');
