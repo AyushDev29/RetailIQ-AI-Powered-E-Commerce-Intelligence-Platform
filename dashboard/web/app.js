@@ -30,7 +30,7 @@ const compact = value => {
   return money(n);
 };
 const colors = ['#16856e','#e0a54e','#70a8c5','#aa85be','#da8065','#7ca972','#6c91a7','#b2a36f'];
-const state = { view: 'overview', data: null, zone: '', request: 0, inventoryTerm: '', salesPage: 0, transactionKind: 'ALL' };
+const state = { view: 'overview', data: null, zone: '', request: 0, inventoryTerm: '', salesPage: 0, transactionKind: 'ALL', showAllProducts: false, showAllTransactions: false };
 const views = {
   overview: ['Command center', 'Retail command center', 'A quick read on sales, stock health and what needs attention.'],
   sales: ['Sales intelligence', 'Sales intelligence', 'See what is selling, when it sells and how customers pay.'],
@@ -215,10 +215,12 @@ function charts(data) {
 function lowStock(item) { return Number(item.stock) <= Number(item.target) * .25; }
 function productTable(products) {
   if (!products.length) return '<div class="empty">No product sales in this period.</div>';
-  return '<div class="table-scroll"><table><thead><tr><th>Product</th><th>Department</th><th class="number">Net units</th><th class="number">Sales value</th></tr></thead><tbody>' +
-    products.map(p => '<tr><td><strong>' + esc(p.name) + '</strong><small>' + esc(p.brand) + '</small></td><td>' +
+  const visible = state.showAllProducts ? products : products.slice(0, 5);
+  return '<div class="table-scroll"><table><thead><tr><th>Rank</th><th>Product</th><th>Department</th><th class="number">Net units</th><th class="number">Sales value</th></tr></thead><tbody>' +
+    visible.map((p,index) => '<tr><td>' + (index + 1) + '</td><td><strong>' + esc(p.name) + '</strong><small>' + esc(p.brand) + '</small></td><td>' +
       esc(p.department) + '</td><td class="number">' + num(p.units) + '</td><td class="number">' + money(p.revenue) + '</td></tr>').join('') +
-    '</tbody></table></div>';
+    '</tbody></table></div>' + (products.length > 5 ? '<button class="view-more" data-toggle-products>' +
+      (state.showAllProducts ? 'Show top 5' : 'View more products (' + num(products.length - 5) + ' more)') + '</button>' : '');
 }
 function transactionTable(data) {
   const transactions = data.transactions || [];
@@ -226,7 +228,8 @@ function transactionTable(data) {
   const size = Number(data.transaction_page_size) || 25;
   const page = Number(data.transaction_page) || 0;
   const pages = Math.max(1, Math.ceil(total / size));
-  const rows = transactions.length ? transactions.map(tx => {
+  const visibleTransactions = state.showAllTransactions ? transactions : transactions.slice(0, 10);
+  const rows = visibleTransactions.length ? visibleTransactions.map(tx => {
     const isReturn = tx.transaction_type === 'RETURN';
     const details = (tx.items || []).map(item => '<div class="tx-item"><div><strong>' + esc(item.product_name) + '</strong><small>' + esc(item.brand || '') +
       ' · ' + esc(item.sku) + (item.batch_id ? ' · batch ' + esc(item.batch_id) : '') + (item.expiry_date ? ' · expires ' + esc(item.expiry_date) : '') +
@@ -241,7 +244,8 @@ function transactionTable(data) {
   }).join('') : '<tr><td colspan="7"><div class="empty">No transactions in this period.</div></td></tr>';
   return '<section class="panel table-panel transaction-panel"><div class="panel-head"><div><h2>Transaction explorer</h2><p>' + num(total) + ' matching recorded transactions · detailed product lines</p></div><label class="select-wrap">' + icon('receipt') + '<select id="transaction-type" aria-label="Transaction type"><option value="ALL" ' + (state.transactionKind === 'ALL' ? 'selected' : '') + '>Sales and returns</option><option value="SALE" ' + (state.transactionKind === 'SALE' ? 'selected' : '') + '>Sales only</option><option value="RETURN" ' + (state.transactionKind === 'RETURN' ? 'selected' : '') + '>Returns only</option></select></label></div>' +
     '<div class="table-scroll"><table><thead><tr><th>Transaction / time</th><th>Branch</th><th>Type</th><th>Payment</th><th class="number">Lines</th><th class="number">Net amount</th><th>Items</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<div class="pager"><span>Page ' + (page + 1) + ' of ' + pages + '</span><div><button class="pager-button" data-sales-page="' + Math.max(0, page - 1) + '" ' + (page <= 0 ? 'disabled' : '') + '>Previous</button>' +
+    '<div class="pager"><span>Page ' + (page + 1) + ' of ' + pages + '</span><div>' + (transactions.length > 10 ? '<button class="pager-button" data-toggle-transactions>' +
+      (state.showAllTransactions ? 'Show fewer' : 'View more') + '</button>' : '') + '<button class="pager-button" data-sales-page="' + Math.max(0, page - 1) + '" ' + (page <= 0 ? 'disabled' : '') + '>Previous</button>' +
     '<button class="pager-button" data-sales-page="' + Math.min(pages - 1, page + 1) + '" ' + (page >= pages - 1 ? 'disabled' : '') + '>Next</button></div></div></section>';
 }
 function watch(data) {
@@ -317,23 +321,33 @@ function paymentPanel(data) {
 }
 function salesHighlights(data) {
   const m = data.metrics;
-  const items = (data.products || []).reduce((sum, product) => sum + Number(product.units || 0), 0);
-  const busiest = (data.series || []).reduce((best, point) => !best || Number(point.revenue) > Number(best.revenue) ? point : best, null);
-  const rawLabel = busiest ? String(busiest.label) : '';
-  const busiestLabel = !busiest ? 'No sales yet' : data.period === 'day' ? rawLabel.slice(11, 16) + ' IST' : rawLabel.slice(5, 10);
+  const items = Number(m.units) || 0;
+  const month = data.month_metrics || {};
+  const branch = (data.top_revenue_branch || [])[0];
+  const peak = (data.peak_hour || [])[0];
+  const companyResult = data.company_result;
   const returnRate = Number(m.sales) > 0 ? (Number(m.returns) / Number(m.sales) * 100).toFixed(1) + '%' : '—';
-  const cards = [
-    ['Gross sales', money(m.gross_sales), 'Sale value before sale discounts and returns'],
-    ['Discounts given', money(m.discounts), 'Recorded discounts on sales'],
-    ['Net sales after returns', compact(m.revenue), 'Sales less discounts and returned value'],
-    ['Net per purchase', money(m.average_bill), 'Net sales divided by completed purchases, after returns'],
-    ['Net units', num(items), 'Units sold minus returned units in the selected period'],
-    [data.period === 'day' ? 'Busiest hour' : 'Best sales day', busiestLabel, 'Time bucket with the highest sales value'],
-    ['Returns', num(m.returns) + ' · ' + money(m.return_amount), 'Returned transactions and value refunded'],
-    ['Return rate', returnRate, 'Returned transactions as a share of completed sales'],
+  const monthLabel = data.anchor ? new Date(data.anchor + 'T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'current month';
+  const peakHour = peak ? String(peak.hour).padStart(2, '0') + ':00–' + String((Number(peak.hour) + 1) % 24).padStart(2, '0') + ':00' : 'No sales yet';
+  const resultValue = !companyResult ? 'Not available' : (Number(companyResult.result) < 0 ? 'Loss · ' : 'Profit · ') + compact(Math.abs(Number(companyResult.result)));
+  const summary = [
+    ['Sales this month', compact(month.net_sales), num(month.purchases || 0) + ' bills · ' + monthLabel + ' · after returns'],
+    ['Top revenue branch', branch ? compact(branch.revenue) : 'No sales yet', branch ? esc(branch.city) + ' · ' + esc(branch.store_id) + ' · month to date' : 'No branch sales recorded'],
+    ['Company result', resultValue, companyResult ? 'Estimated operating result across ' + num(companyResult.branches) + ' branches · since simulation start' : 'Run company simulation to record cost estimates'],
+    ['Peak sales hour', peakHour, peak ? compact(peak.revenue) + ' net sales · ' + num(peak.purchases) + ' bills this month' : 'No hourly sales recorded'],
   ];
-  return '<div class="section-label"><h2>Sales details</h2><span>For the selected period</span></div><div class="kpi-grid sales-highlights">' +
-    cards.map(([label, value, explanation]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8"><div class="kpi-top" title="' +
+  const details = [
+    ['Gross sales', compact(m.gross_sales), 'Before discounts and returns'],
+    ['Discounts given', compact(m.discounts), 'Recorded sale discounts'],
+    ['Net per purchase', money(m.average_bill), 'Average bill after returns'],
+    ['Net units', num(items), 'Units sold minus returned units'],
+    ['Returns', num(m.returns) + ' · ' + compact(m.return_amount), 'Returned bills and refund value'],
+    ['Return rate', returnRate, 'Returns as a share of completed sales'],
+  ];
+  return '<div class="section-label"><h2>Sales at a glance</h2><span>Month to date · ' + esc(monthLabel) + '</span></div><div class="sales-summary-grid">' +
+    summary.map(([label, value, detail]) => '<article class="sales-summary-card"><span>' + label + '</span><strong>' + value + '</strong><small>' + detail + '</small></article>').join('') +
+    '</div><div class="section-label"><h2>Sales details</h2><span>Selected date range</span></div><div class="kpi-grid sales-details-grid">' +
+    details.map(([label, value, explanation]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8"><div class="kpi-top" title="' +
       esc(explanation) + '">' + label + '</div><div class="kpi-value">' + value + '</div></article>').join('') + '</div>';
 }
 function aiPage() {
@@ -472,12 +486,21 @@ function bindContent() {
   });
   document.querySelectorAll('[data-sales-page]').forEach(button => button.addEventListener('click', () => {
     state.salesPage = Number(button.dataset.salesPage) || 0;
+    state.showAllTransactions = false;
     load();
+  }));
+  document.querySelectorAll('[data-toggle-products]').forEach(button => button.addEventListener('click', () => {
+    state.showAllProducts = !state.showAllProducts;
+    render();
+  }));
+  document.querySelectorAll('[data-toggle-transactions]').forEach(button => button.addEventListener('click', () => {
+    state.showAllTransactions = !state.showAllTransactions;
+    render();
   }));
   const search = $('inventory-search');
   if (search) search.addEventListener('input', () => { state.inventoryTerm = search.value; $('inventory-table').innerHTML = inventoryTable(state.data, search.value); });
   const transactionType = $('transaction-type');
-  if (transactionType) transactionType.addEventListener('change', () => { state.transactionKind = transactionType.value; state.salesPage = 0; load(); });
+  if (transactionType) transactionType.addEventListener('change', () => { state.transactionKind = transactionType.value; state.salesPage = 0; state.showAllTransactions = false; load(); });
   const globalSearch = $('global-search');
   if (globalSearch) globalSearch.onkeydown = event => {
     if (event.key !== 'Enter') return;
@@ -563,7 +586,7 @@ function render() {
   const d = state.data;
   if (!d) return;
   if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + quickFindings(d) + branchPerformancePanel(d) + detailPanels(d);
-  if (state.view === 'sales') $('content').innerHTML = salesHighlights(d) + charts(d) + '<div class="panel-grid sales-breakdown"><section class="panel"><div class="panel-head"><div><h2>Product sales</h2><p>Net units and sales value, highest value first</p></div></div>' + productTable(d.products) + '</section>' + paymentPanel(d) + '</div>' + transactionTable(d);
+  if (state.view === 'sales') $('content').innerHTML = salesHighlights(d) + charts(d) + '<div class="panel-grid sales-breakdown"><section class="panel"><div class="panel-head"><div><h2>Top-selling products</h2><p>Ranked by net units sold in the selected period</p></div></div>' + productTable(d.top_products || []) + '</section>' + paymentPanel(d) + '</div>' + transactionTable(d);
   if (state.view === 'inventory') $('content').innerHTML = inventoryPage(d);
   if (state.view === 'company') $('content').innerHTML = companyPage(d);
   if (state.view === 'ai') $('content').innerHTML = aiPage();
@@ -578,7 +601,7 @@ function navigate(view) {
   $('filters').style.display = view === 'ai' ? 'none' : '';
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   if (view !== previousView) {
-    if (view === 'sales') state.salesPage = 0;
+    if (view === 'sales') { state.salesPage = 0; state.showAllProducts = false; state.showAllTransactions = false; }
     if (view === 'company') {
       // Company view needs an unfiltered fetch so its selector can list only
       // branches that have company simulation snapshots.

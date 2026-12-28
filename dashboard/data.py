@@ -105,6 +105,48 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
             """, params)
             result.update(metrics=totals, previous=previous, series=series)
 
+            if view == "sales":
+                month_start = datetime.combine(anchor.replace(day=1), time.min, IST)
+                month_params = {**params, "start": month_start}
+                result["month_start"] = month_start
+                result["month_metrics"] = rows(f"""
+                    SELECT coalesce(sum(t.net_paise), 0) / 100.0 AS net_sales,
+                           count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
+                    FROM retailiq.transactions t WHERE {tx_filter}
+                """, month_params)[0]
+                result["top_revenue_branch"] = rows(f"""
+                    SELECT s.store_id, s.city, coalesce(sum(t.net_paise), 0) / 100.0 AS revenue
+                    FROM retailiq.transactions t
+                    JOIN retailiq.stores s ON s.store_id = t.store_id
+                    WHERE {tx_filter}
+                    GROUP BY s.store_id, s.city
+                    ORDER BY revenue DESC, s.store_id
+                    LIMIT 1
+                """, month_params)
+                result["peak_hour"] = rows(f"""
+                    SELECT extract(hour FROM (t.occurred_at AT TIME ZONE 'Asia/Kolkata'))::int AS hour,
+                           coalesce(sum(t.net_paise), 0) / 100.0 AS revenue,
+                           count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
+                    FROM retailiq.transactions t WHERE {tx_filter}
+                    GROUP BY 1 ORDER BY revenue DESC, hour
+                    LIMIT 1
+                """, month_params)
+                result["company_result"] = None
+                if company_ready:
+                    company_result = rows("""
+                        SELECT count(*) AS branches,
+                               coalesce(sum(coalesce((latest.summary->>'operating_result_paise')::numeric, 0)), 0) / 100.0 AS result
+                        FROM (
+                            SELECT DISTINCT ON (store_id) store_id, summary
+                            FROM retailiq.company_hourly
+                            WHERE store_id = ANY(%(scope_stores)s)
+                              AND (%(store)s::text IS NULL OR store_id = %(store)s)
+                            ORDER BY store_id, hour_start DESC
+                        ) AS latest
+                    """, {"store": store, "scope_stores": scope_stores})[0]
+                    if company_result["branches"]:
+                        result["company_result"] = company_result
+
             if view == "overview":
                 result["branch_performance"] = rows(f"""
                     WITH sales AS (
@@ -148,6 +190,12 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                 )
             product_rows.sort(key=lambda item: float(item["revenue"]), reverse=True)
             result["products"] = product_rows[:12]
+            if view == "sales":
+                result["top_products"] = sorted(
+                    product_rows,
+                    key=lambda item: (int(item["units"]), float(item["revenue"])),
+                    reverse=True,
+                )
             if view in ("overview", "sales"):
                 result["departments"] = sorted(
                     ({"name": name, "revenue": revenue} for name, revenue in department_totals.items()),
