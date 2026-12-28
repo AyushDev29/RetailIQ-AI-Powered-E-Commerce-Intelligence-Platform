@@ -104,6 +104,14 @@ select { border: 0; color: var(--ink); background: transparent; padding: 5px 2px
 .section-label h2 { font-size: 17px; letter-spacing: -.5px; }
 .section-label span { font-size: 11px; color: var(--muted); }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 11px; }
+.sales-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+.sales-summary-card { min-width: 0; overflow: hidden; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 5px #173b2710; }
+.sales-summary-card > span, .sales-summary-card small { display: block; color: var(--muted); font-size: 11px; }
+.sales-summary-card strong { display: block; margin: 9px 0 6px; color: var(--ink); font-size: clamp(19px, 1.8vw, 27px); line-height: 1.15; letter-spacing: -.8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sales-summary-card small { line-height: 1.45; }
+.sales-details-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.view-more { display: block; margin: 12px auto 0; padding: 8px 13px; border: 1px solid var(--line); border-radius: 8px; background: #f6f9f5; color: #176c58; font-size: 12px; font-weight: 650; }
+.view-more:hover { background: #eaf4ed; border-color: #b7d4c1; }
 .kpi, .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 2px 5px #173b2710; }
 .kpi { padding: 15px 15px 13px; min-width: 0; position: relative; overflow: hidden; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
 .kpi:hover { transform: translateY(-2px); border-color: #c4d8c9; box-shadow: 0 8px 20px #173b2713; }
@@ -256,6 +264,7 @@ td .record-state + small { display: block; }
   .nav-caption { display: none; }
   .hero { grid-template-columns: minmax(190px, .8fr) minmax(230px, 1fr); }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-summary-grid, .sales-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
   .sidebar { flex-wrap: wrap; gap: 10px; }
@@ -280,6 +289,8 @@ td .record-state + small { display: block; }
   .quick-findings { grid-template-columns: 1fr; }
   .kpi { padding: 12px; }
   .kpi-value { font-size: 23px; }
+  .sales-summary-card { padding: 12px; }
+  .sales-summary-card strong { font-size: 20px; }
   .page-footer { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
