@@ -138,21 +138,20 @@ function quickFindings(data) {
     salesTitle = 'Sales ' + (change >= 0 ? 'up ' : 'down ') + Math.abs(change).toFixed(1) + '%';
     salesText = 'Compared with the previous matching period.';
   }
-  const top = data.products?.[0];
-  const productTitle = top ? top.name : 'No product sales yet';
-  const productText = top ? num(top.units) + ' sold · ' + money(top.revenue) + ' in sales' : 'Product findings appear after sales are recorded.';
   const inventory = data.inventory || [];
   const low = inventory.filter(lowStock).length;
   const out = inventory.filter(p => Number(p.stock) <= 0).length;
-  const stockTitle = inventory.length ? (out ? out + ' products out of stock' : low ? low + ' products need restocking' : 'Stock looks healthy')
-    : num(data.metrics.returns) + ' returns recorded';
-  const stockText = inventory.length ? (out ? 'No units are recorded on hand for these products.' : low ? 'Stock is at or below one quarter of the target.' : 'No products are below the low-stock threshold.')
-    : 'Purchases returned during the selected period.';
+  const stockTitle = inventory.length ? (out ? out + ' products out of stock' : low ? low + ' products need restocking' : 'No low-stock products')
+    : 'Stock data unavailable';
+  const stockText = inventory.length ? (out ? 'Check these products first; no units are recorded on hand.' : low ? 'These products are at or below one quarter of target stock.' : 'Recorded stock is above the low-stock threshold.')
+    : 'No inventory records are available for this selection.';
+  const returns = Number(data.metrics.returns) || 0;
+  const returnRate = Number(data.metrics.sales) > 0 ? (returns / Number(data.metrics.sales) * 100).toFixed(1) + '% of purchases' : 'No purchases recorded';
   return '<div class="section-label"><h2>Quick takeaways</h2><span>What the selected data says</span></div>' +
     '<div class="panel-grid quick-findings"><article class="panel"><span class="finding-label">Sales change</span><strong>' + esc(salesTitle) +
-    '</strong><p>' + esc(salesText) + '</p></article><article class="panel"><span class="finding-label">Top product by sales</span><strong>' +
-    esc(productTitle) + '</strong><p>' + esc(productText) + '</p></article><article class="panel"><span class="finding-label">Stock / returns</span><strong>' +
-    esc(stockTitle) + '</strong><p>' + esc(stockText) + '</p></article></div>';
+    '</strong><p>' + esc(salesText) + '</p></article><article class="panel"><span class="finding-label">Stock check</span><strong>' +
+    esc(stockTitle) + '</strong><p>' + esc(stockText) + '</p></article><article class="panel"><span class="finding-label">Returns</span><strong>' +
+    num(returns) + ' returned</strong><p>' + esc(returnRate) + ' during the selected period.</p></article></div>';
 }
 
 function chart(data) {
@@ -257,6 +256,23 @@ function paymentPanel(data) {
       '</span><b>' + (total ? (Number(p.sales) / total * 100).toFixed(1) : 0) + '% · ' + num(p.sales) + ' bills</b></div>').join('') +
     '</div><p class="muted">Average bill after returns · ' + money(data.metrics.average_bill) + '</p></section>';
 }
+function salesHighlights(data) {
+  const m = data.metrics;
+  const items = (data.products || []).reduce((sum, product) => sum + Number(product.units || 0), 0);
+  const busiest = (data.series || []).reduce((best, point) => !best || Number(point.revenue) > Number(best.revenue) ? point : best, null);
+  const rawLabel = busiest ? String(busiest.label) : '';
+  const busiestLabel = !busiest ? 'No sales yet' : data.period === 'day' ? rawLabel.slice(11, 16) + ' IST' : rawLabel.slice(5, 10);
+  const returnRate = Number(m.sales) > 0 ? (Number(m.returns) / Number(m.sales) * 100).toFixed(1) + '%' : '—';
+  const cards = [
+    ['Average bill', money(m.average_bill), 'Average value per completed purchase'],
+    ['Items sold', num(items), 'Units sold across the selected period'],
+    [data.period === 'day' ? 'Busiest hour' : 'Best sales day', busiestLabel, 'Time bucket with the highest sales value'],
+    ['Return rate', returnRate, 'Returned purchases as a share of completed purchases'],
+  ];
+  return '<div class="section-label"><h2>Sales details</h2><span>For the selected period</span></div><div class="kpi-grid sales-highlights">' +
+    cards.map(([label, value, explanation]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8"><div class="kpi-top" title="' +
+      esc(explanation) + '">' + label + '</div><div class="kpi-value">' + value + '</div></article>').join('') + '</div>';
+}
 function aiPage() {
   return '<section class="panel ai-card"><div><div class="ai-orb">' + icon('spark') + '</div><h2>AI insights · Coming soon</h2>' +
     '<p>Once the forecasting model is trained, this space will show demand predictions, actual results and forecast accuracy.</p>' +
@@ -360,8 +376,8 @@ function bindContent() {
 function render() {
   const d = state.data;
   if (!d) return;
-  if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + quickFindings(d) + charts(d) + detailPanels(d);
-  if (state.view === 'sales') $('content').innerHTML = kpis(d) + quickFindings(d) + charts(d) + '<section class="panel table-panel"><div class="panel-head"><div><h2>Top products</h2><p>Ranked by sales value</p></div></div>' + productTable(d.products) + '</section>' + paymentPanel(d);
+  if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + quickFindings(d) + watch(d);
+  if (state.view === 'sales') $('content').innerHTML = salesHighlights(d) + charts(d) + '<section class="panel table-panel"><div class="panel-head"><div><h2>Product sales</h2><p>Units sold and sales value, highest value first</p></div></div>' + productTable(d.products) + '</section>' + paymentPanel(d);
   if (state.view === 'inventory') $('content').innerHTML = inventoryPage(d);
   if (state.view === 'company') $('content').innerHTML = companyPage(d);
   if (state.view === 'ai') $('content').innerHTML = aiPage();
