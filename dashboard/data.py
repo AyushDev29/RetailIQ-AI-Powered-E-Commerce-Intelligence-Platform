@@ -114,27 +114,42 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                            count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
                     FROM retailiq.transactions t WHERE {tx_filter}
                 """, month_params)[0]
-                result["top_revenue_branch"] = rows(f"""
+                result["month_series"] = rows(f"""
+                    SELECT date_trunc('day', t.occurred_at AT TIME ZONE 'Asia/Kolkata') AS label,
+                           coalesce(sum(t.net_paise), 0) / 100.0 AS revenue
+                    FROM retailiq.transactions t WHERE {tx_filter}
+                    GROUP BY 1 ORDER BY 1
+                """, month_params)
+                result["branch_revenue"] = rows(f"""
                     SELECT s.store_id, s.city, coalesce(sum(t.net_paise), 0) / 100.0 AS revenue
                     FROM retailiq.transactions t
                     JOIN retailiq.stores s ON s.store_id = t.store_id
                     WHERE {tx_filter}
                     GROUP BY s.store_id, s.city
                     ORDER BY revenue DESC, s.store_id
-                    LIMIT 1
                 """, month_params)
-                result["peak_hour"] = rows(f"""
-                    SELECT extract(hour FROM (t.occurred_at AT TIME ZONE 'Asia/Kolkata'))::int AS hour,
-                           coalesce(sum(t.net_paise), 0) / 100.0 AS revenue,
-                           count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
-                    FROM retailiq.transactions t WHERE {tx_filter}
-                    GROUP BY 1 ORDER BY revenue DESC, hour
-                    LIMIT 1
+                result["top_revenue_branch"] = result["branch_revenue"][0] if result["branch_revenue"] else None
+                result["peak_hours"] = rows(f"""
+                    WITH hours AS (SELECT generate_series(0, 23) AS hour), sales AS (
+                        SELECT extract(hour FROM (t.occurred_at AT TIME ZONE 'Asia/Kolkata'))::int AS hour,
+                               coalesce(sum(t.net_paise), 0) / 100.0 AS revenue,
+                               count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
+                        FROM retailiq.transactions t WHERE {tx_filter}
+                        GROUP BY 1
+                    )
+                    SELECT hours.hour, coalesce(sales.revenue, 0) AS revenue,
+                           coalesce(sales.purchases, 0) AS purchases
+                    FROM hours LEFT JOIN sales USING (hour)
+                    ORDER BY hours.hour
                 """, month_params)
                 result["company_result"] = None
                 if company_ready:
                     company_result = rows("""
                         SELECT count(*) AS branches,
+                               coalesce(sum(coalesce((latest.summary->>'revenue_paise')::numeric, 0)), 0) / 100.0 AS revenue,
+                               coalesce(sum(coalesce((latest.summary->>'cogs_paise')::numeric, 0)), 0) / 100.0 AS cogs,
+                               coalesce(sum(coalesce((latest.summary->>'wages_paise')::numeric, 0)), 0) / 100.0 AS wages,
+                               coalesce(sum(coalesce((latest.summary->>'waste_paise')::numeric, 0)), 0) / 100.0 AS waste,
                                coalesce(sum(coalesce((latest.summary->>'operating_result_paise')::numeric, 0)), 0) / 100.0 AS result
                         FROM (
                             SELECT DISTINCT ON (store_id) store_id, summary

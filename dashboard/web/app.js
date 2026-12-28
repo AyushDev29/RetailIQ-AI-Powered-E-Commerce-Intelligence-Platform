@@ -30,7 +30,7 @@ const compact = value => {
   return money(n);
 };
 const colors = ['#16856e','#e0a54e','#70a8c5','#aa85be','#da8065','#7ca972','#6c91a7','#b2a36f'];
-const state = { view: 'overview', data: null, zone: '', request: 0, inventoryTerm: '', salesPage: 0, transactionKind: 'ALL', showAllProducts: false, showAllTransactions: false };
+const state = { view: 'overview', data: null, zone: '', request: 0, inventoryTerm: '', salesPage: 0, transactionKind: 'ALL', showAllTransactions: false, expandedCharts: {} };
 const views = {
   overview: ['Command center', 'Retail command center', 'A quick read on sales, stock health and what needs attention.'],
   sales: ['Sales intelligence', 'Sales intelligence', 'See what is selling, when it sells and how customers pay.'],
@@ -156,8 +156,8 @@ function quickFindings(data) {
     num(returns) + ' returned</strong><p>' + esc(returnRate) + ' during the selected period.</p></article></div>';
 }
 
-function chart(data) {
-  const series = data.series;
+function chart(data, series = data.series, displayPeriod = data.period) {
+  series = series || [];
   if (!series.length) return '<div class="empty">No sales data in this period.</div>';
   const w = 680, h = 220, left = 63, right = 15, top = 12, bottom = 34;
   const values = series.map(s => Number(s.revenue));
@@ -181,10 +181,10 @@ function chart(data) {
   const labels = series.map((s,i) => {
     if (i % step !== 0) return '';
     const raw = String(s.label);
-    const label = data.period === 'day' ? raw.slice(11,16) : raw.slice(5,10);
+    const label = displayPeriod === 'day' ? raw.slice(11,16) : displayPeriod === 'month' ? raw.slice(8,10) : raw.slice(5,10);
     return '<text x="' + x(i) + '" y="' + (h-10) + '" text-anchor="middle" fill="#708177" font-size="11">' + esc(label) + '</text>';
   }).join('');
-  return '<div class="chart" id="revenue-chart"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Sales trend">' +
+  return '<div class="chart" id="revenue-chart" data-series-kind="' + (displayPeriod === 'month' ? 'month' : 'selected') + '"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Sales trend">' +
     '<defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#41a989" stop-opacity=".32"/><stop offset="1" stop-color="#41a989" stop-opacity=".02"/></linearGradient></defs>' +
     grid + '<path d="' + line + ' L' + pts[pts.length-1][0] + ',' + y(lo) + ' L' + pts[0][0] + ',' + y(lo) + ' Z" fill="url(#chartFill)"/>' +
     '<path d="' + line + '" fill="none" stroke="#13866d" stroke-width="3" stroke-linecap="round"/>' + labels +
@@ -206,21 +206,65 @@ function mix(data) {
       esc(d.name) + '</span><b>' + (Number(d.revenue) / total * 100).toFixed(0) + '%</b></div>').join('') + '</div>';
 }
 function charts(data) {
-  return '<div class="panel-grid"><section class="panel"><div class="panel-head"><div><h2>Sales trend</h2><p>' +
-    (data.period === 'day' ? 'Sales value by hour · IST' : 'Sales value by day · IST') +
-    '</p></div><span class="legend-key"><i></i> Sales value</span></div>' + chart(data) +
-    '</section><section class="panel"><div class="panel-head"><div><h2>Sales by department</h2><p>Each department’s share of sales value</p></div></div>' +
-    mix(data) + '</section></div>';
+  const monthName = data.anchor ? new Date(data.anchor + 'T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'current month';
+  const monthSales = Number(data.month_metrics?.net_sales) || 0;
+  const peakHours = [...(data.peak_hours || [])].filter(row => Number(row.revenue) > 0 || Number(row.purchases) > 0)
+    .sort((a,b) => Number(b.revenue) - Number(a.revenue));
+  const branches = data.branch_revenue || [];
+  const products = data.top_products || [];
+  const peak = peakHours[0];
+  const peakTitle = peak ? 'Peak hour · ' + String(peak.hour).padStart(2, '0') + ':00–' + String((Number(peak.hour) + 1) % 24).padStart(2, '0') + ':00 IST' : 'Peak sales hours';
+  return '<div class="section-label"><h2>Sales charts</h2><span>Month to date · ' + esc(monthName) + '</span></div>' +
+    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>Sales this month</h2><p>Daily net sales after returns · IST</p></div><strong class="chart-total">' + compact(monthSales) + '</strong></div>' +
+    chart(data, data.month_series || [], 'month') + '</section>' +
+    rankedChart('Revenue by branch', 'Month-to-date sales · highest first', branches, row => row.city + ' · ' + row.store_id, row => row.revenue, 'branches', 'money', 5) + '</div>' +
+    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>' + esc(peakTitle) + '</h2><p>Net sales by hour of day · all days this month</p></div></div>' +
+    rankedChartBody(peakHours, row => String(row.hour).padStart(2, '0') + ':00–' + String((Number(row.hour) + 1) % 24).padStart(2, '0') + ':00', row => row.revenue, 'peak-hours', 'money', 6) +
+    '</section><section class="panel"><div class="panel-head"><div><h2>Top-selling products</h2><p>Ranked by net units sold in the selected date range</p></div></div>' +
+    rankedChartBody(products, row => row.name + (row.brand ? ' · ' + row.brand : ''), row => row.units, 'top-products', 'units', 6, true) + '</section></div>' +
+    '<div class="panel-grid sales-chart-grid">' + companyFinanceChart(data.company_result) +
+    '<section class="panel"><div class="panel-head"><div><h2>Sales by department</h2><p>Share of sales value in the selected date range</p></div></div>' + mix(data) + '</section></div>';
+}
+function rankedChart(title, subtitle, rows, label, value, key, format = 'money', limit = 5) {
+  return '<section class="panel"><div class="panel-head"><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
+    rankedChartBody(rows, label, value, key, format, limit) + '</section>';
+}
+function rankedChartBody(rows, label, value, key, format = 'money', limit = 5, byUnits = false) {
+  const sorted = [...(rows || [])].sort((a,b) => Number(value(b)) - Number(value(a)));
+  if (!sorted.length) return '<div class="empty">No records for this period.</div>';
+  const expanded = Boolean(state.expandedCharts[key]);
+  const visible = expanded ? sorted : sorted.slice(0, limit);
+  const max = Math.max(1, ...visible.map(row => Math.abs(Number(value(row)) || 0)));
+  return '<div class="rank-chart">' + visible.map((row,index) => {
+    const amount = Number(value(row)) || 0;
+    const width = Math.max(amount > 0 ? 2 : 0, Math.abs(amount) / max * 100);
+    const shownValue = format === 'units' ? num(amount) + ' units' : compact(amount);
+    return '<div class="rank-chart-row"><div class="rank-chart-label"><span><i>' + (index + 1) + '</i>' + esc(label(row)) + '</span><strong>' + shownValue + '</strong></div>' +
+      '<div class="rank-chart-track"><i class="' + (byUnits ? 'units-bar' : '') + '" style="width:' + width + '%"></i></div></div>';
+  }).join('') + '</div>' + (sorted.length > limit ? '<button class="view-more" data-expand-chart="' + key + '">' +
+    (expanded ? 'Show less' : 'View more (' + num(sorted.length - limit) + ' more)') + '</button>' : '');
+}
+function companyFinanceChart(result) {
+  if (!result) return '<section class="panel"><div class="panel-head"><div><h2>Company profit or loss</h2><p>Waiting for company simulation cost records</p></div></div><div class="empty">No company finance estimate is stored yet.</div></section>';
+  const rows = [
+    ['Net sales', Number(result.revenue)], ['Cost of goods', -Number(result.cogs)],
+    ['Staff wages', -Number(result.wages)], ['Waste', -Number(result.waste)],
+    ['Estimated operating result', Number(result.result)],
+  ];
+  const max = Math.max(1, ...rows.map(row => Math.abs(row[1])));
+  const resultLabel = Number(result.result) < 0 ? 'Estimated loss' : 'Estimated profit';
+  return '<section class="panel"><div class="panel-head"><div><h2>Company profit or loss</h2><p>Simulated cumulative estimate · ' + num(result.branches) + ' branches · since start</p></div><strong class="chart-total ' + (Number(result.result) < 0 ? 'chart-negative' : '') + '">' + resultLabel + ' ' + compact(Math.abs(Number(result.result))) + '</strong></div>' +
+    '<div class="rank-chart">' + rows.map(([label,value]) => '<div class="rank-chart-row"><div class="rank-chart-label"><span>' + esc(label) + '</span><strong>' + (value < 0 ? '−' : '') + compact(Math.abs(value)) + '</strong></div><div class="rank-chart-track"><i class="' + (value < 0 ? 'cost-bar' : 'profit-bar') + '" style="width:' + Math.max(value ? 2 : 0, Math.abs(value) / max * 100) + '%"></i></div></div>').join('') + '</div>' +
+    '<p class="muted section-note">Operating result = net sales − goods cost − wages − waste. This is a simulator estimate, not audited accounts.</p></section>';
 }
 function lowStock(item) { return Number(item.stock) <= Number(item.target) * .25; }
 function productTable(products) {
   if (!products.length) return '<div class="empty">No product sales in this period.</div>';
-  const visible = state.showAllProducts ? products : products.slice(0, 5);
+  const visible = products.slice(0, 5);
   return '<div class="table-scroll"><table><thead><tr><th>Rank</th><th>Product</th><th>Department</th><th class="number">Net units</th><th class="number">Sales value</th></tr></thead><tbody>' +
     visible.map((p,index) => '<tr><td>' + (index + 1) + '</td><td><strong>' + esc(p.name) + '</strong><small>' + esc(p.brand) + '</small></td><td>' +
       esc(p.department) + '</td><td class="number">' + num(p.units) + '</td><td class="number">' + money(p.revenue) + '</td></tr>').join('') +
-    '</tbody></table></div>' + (products.length > 5 ? '<button class="view-more" data-toggle-products>' +
-      (state.showAllProducts ? 'Show top 5' : 'View more products (' + num(products.length - 5) + ' more)') + '</button>' : '');
+    '</tbody></table></div>';
 }
 function transactionTable(data) {
   const transactions = data.transactions || [];
@@ -319,36 +363,11 @@ function paymentPanel(data) {
       '</span><b>' + (total ? (Number(p.sales) / total * 100).toFixed(1) : 0) + '% · ' + num(p.sales) + ' bills</b></div>').join('') +
     '</div><p class="muted">Average bill after returns · ' + money(data.metrics.average_bill) + '</p></section>';
 }
-function salesHighlights(data) {
-  const m = data.metrics;
-  const items = Number(m.units) || 0;
-  const month = data.month_metrics || {};
-  const branch = (data.top_revenue_branch || [])[0];
-  const peak = (data.peak_hour || [])[0];
-  const companyResult = data.company_result;
-  const returnRate = Number(m.sales) > 0 ? (Number(m.returns) / Number(m.sales) * 100).toFixed(1) + '%' : '—';
-  const monthLabel = data.anchor ? new Date(data.anchor + 'T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'current month';
-  const peakHour = peak ? String(peak.hour).padStart(2, '0') + ':00–' + String((Number(peak.hour) + 1) % 24).padStart(2, '0') + ':00' : 'No sales yet';
-  const resultValue = !companyResult ? 'Not available' : (Number(companyResult.result) < 0 ? 'Loss · ' : 'Profit · ') + compact(Math.abs(Number(companyResult.result)));
-  const summary = [
-    ['Sales this month', compact(month.net_sales), num(month.purchases || 0) + ' bills · ' + monthLabel + ' · after returns'],
-    ['Top revenue branch', branch ? compact(branch.revenue) : 'No sales yet', branch ? esc(branch.city) + ' · ' + esc(branch.store_id) + ' · month to date' : 'No branch sales recorded'],
-    ['Company result', resultValue, companyResult ? 'Estimated operating result across ' + num(companyResult.branches) + ' branches · since simulation start' : 'Run company simulation to record cost estimates'],
-    ['Peak sales hour', peakHour, peak ? compact(peak.revenue) + ' net sales · ' + num(peak.purchases) + ' bills this month' : 'No hourly sales recorded'],
-  ];
-  const details = [
-    ['Gross sales', compact(m.gross_sales), 'Before discounts and returns'],
-    ['Discounts given', compact(m.discounts), 'Recorded sale discounts'],
-    ['Net per purchase', money(m.average_bill), 'Average bill after returns'],
-    ['Net units', num(items), 'Units sold minus returned units'],
-    ['Returns', num(m.returns) + ' · ' + compact(m.return_amount), 'Returned bills and refund value'],
-    ['Return rate', returnRate, 'Returns as a share of completed sales'],
-  ];
-  return '<div class="section-label"><h2>Sales at a glance</h2><span>Month to date · ' + esc(monthLabel) + '</span></div><div class="sales-summary-grid">' +
-    summary.map(([label, value, detail]) => '<article class="sales-summary-card"><span>' + label + '</span><strong>' + value + '</strong><small>' + detail + '</small></article>').join('') +
-    '</div><div class="section-label"><h2>Sales details</h2><span>Selected date range</span></div><div class="kpi-grid sales-details-grid">' +
-    details.map(([label, value, explanation]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8"><div class="kpi-top" title="' +
-      esc(explanation) + '">' + label + '</div><div class="kpi-value">' + value + '</div></article>').join('') + '</div>';
+function salesDashboard(data) {
+  const ready = data.month_metrics && Array.isArray(data.month_series) && Array.isArray(data.branch_revenue) &&
+    Array.isArray(data.peak_hours) && Array.isArray(data.top_products);
+  if (!ready) return '<section class="panel data-note sales-restart-note"><div class="data-note-mark">i</div><div><h2>Restart the dashboard server</h2><p>The new sales charts need the updated data service. Stop the old dashboard process, start it again, then refresh this page. No sales totals are being replaced with zeroes.</p></div></section>' + transactionTable(data);
+  return charts(data) + transactionTable(data);
 }
 function aiPage() {
   return '<section class="panel ai-card"><div><div class="ai-orb">' + icon('spark') + '</div><h2>AI insights · Coming soon</h2>' +
@@ -489,12 +508,13 @@ function bindContent() {
     state.showAllTransactions = false;
     load();
   }));
-  document.querySelectorAll('[data-toggle-products]').forEach(button => button.addEventListener('click', () => {
-    state.showAllProducts = !state.showAllProducts;
-    render();
-  }));
   document.querySelectorAll('[data-toggle-transactions]').forEach(button => button.addEventListener('click', () => {
     state.showAllTransactions = !state.showAllTransactions;
+    render();
+  }));
+  document.querySelectorAll('[data-expand-chart]').forEach(button => button.addEventListener('click', () => {
+    const key = button.dataset.expandChart;
+    state.expandedCharts[key] = !state.expandedCharts[key];
     render();
   }));
   const search = $('inventory-search');
@@ -529,7 +549,7 @@ function bindContent() {
   if (chartEl) {
     const hit = chartEl.querySelector('[data-chart-hit]'), tip = chartEl.querySelector('.chart-tooltip');
     hit.addEventListener('pointermove', e => {
-      const box = hit.getBoundingClientRect(), list = state.data.series;
+      const box = hit.getBoundingClientRect(), list = chartEl.dataset.seriesKind === 'month' ? state.data.month_series : state.data.series;
       const index = Math.max(0, Math.min(list.length-1, Math.round((e.clientX-box.left) / box.width * (list.length-1))));
       const s = list[index], label = String(s.label).replace('T',' ').slice(0,16);
       tip.textContent = label + ' · ' + money(s.revenue);
@@ -586,7 +606,7 @@ function render() {
   const d = state.data;
   if (!d) return;
   if (state.view === 'overview') $('content').innerHTML = hero(d) + kpis(d) + quickFindings(d) + branchPerformancePanel(d) + detailPanels(d);
-  if (state.view === 'sales') $('content').innerHTML = salesHighlights(d) + charts(d) + '<div class="panel-grid sales-breakdown"><section class="panel"><div class="panel-head"><div><h2>Top-selling products</h2><p>Ranked by net units sold in the selected period</p></div></div>' + productTable(d.top_products || []) + '</section>' + paymentPanel(d) + '</div>' + transactionTable(d);
+  if (state.view === 'sales') $('content').innerHTML = salesDashboard(d);
   if (state.view === 'inventory') $('content').innerHTML = inventoryPage(d);
   if (state.view === 'company') $('content').innerHTML = companyPage(d);
   if (state.view === 'ai') $('content').innerHTML = aiPage();
@@ -601,7 +621,7 @@ function navigate(view) {
   $('filters').style.display = view === 'ai' ? 'none' : '';
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   if (view !== previousView) {
-    if (view === 'sales') { state.salesPage = 0; state.showAllProducts = false; state.showAllTransactions = false; }
+    if (view === 'sales') { state.salesPage = 0; state.showAllTransactions = false; state.expandedCharts = {}; }
     if (view === 'company') {
       // Company view needs an unfiltered fetch so its selector can list only
       // branches that have company simulation snapshots.
