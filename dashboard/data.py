@@ -14,7 +14,7 @@ def json_value(value):
     raise TypeError(f"Unsupported value type: {type(value).__name__}")
 
 
-def read_dashboard(connection, store=None, period="day", view="overview"):
+def read_dashboard(connection, store=None, period="day", view="overview", sales_page=0, transaction_kind="ALL"):
     """Build one page's payload so requests don't fetch unused dashboard data."""
     if period not in ("day", "week", "all") or view not in VALID_VIEWS:
         raise ValueError("Choose a valid dashboard view and date range")
@@ -80,6 +80,9 @@ def read_dashboard(connection, store=None, period="day", view="overview"):
                     SELECT coalesce(sum(t.net_paise), 0) / 100.0 AS revenue,
                            count(*) FILTER (WHERE t.transaction_type = 'SALE') AS sales,
                            count(*) FILTER (WHERE t.transaction_type = 'RETURN') AS returns,
+                           coalesce(sum(t.gross_paise) FILTER (WHERE t.transaction_type = 'SALE'), 0) / 100.0 AS gross_sales,
+                           coalesce(sum(t.discount_paise) FILTER (WHERE t.transaction_type = 'SALE'), 0) / 100.0 AS discounts,
+                           -coalesce(sum(t.net_paise) FILTER (WHERE t.transaction_type = 'RETURN'), 0) / 100.0 AS return_amount,
                            coalesce(sum(t.unit_count), 0) AS units,
                            (SELECT coalesce(sum(v.visitors), 0)
                             FROM retailiq.hourly_traffic v WHERE {visitor_filter}) AS visitors
@@ -101,6 +104,33 @@ def read_dashboard(connection, store=None, period="day", view="overview"):
                 GROUP BY 1 ORDER BY 1
             """, params)
             result.update(metrics=totals, previous=previous, series=series)
+
+            if view == "overview":
+                result["branch_performance"] = rows(f"""
+                    WITH sales AS (
+                        SELECT t.store_id,
+                               coalesce(sum(t.net_paise), 0) / 100.0 AS revenue,
+                               count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases,
+                               count(*) FILTER (WHERE t.transaction_type = 'RETURN') AS returns
+                        FROM retailiq.transactions t WHERE {tx_filter}
+                        GROUP BY t.store_id
+                    ), traffic AS (
+                        SELECT v.store_id, coalesce(sum(v.visitors), 0) AS visitors
+                        FROM retailiq.hourly_traffic v WHERE {visitor_filter}
+                        GROUP BY v.store_id
+                    )
+                    SELECT s.store_id, s.city,
+                           coalesce(sales.revenue, 0) AS revenue,
+                           coalesce(sales.purchases, 0) AS purchases,
+                           coalesce(sales.returns, 0) AS returns,
+                           coalesce(traffic.visitors, 0) AS visitors
+                    FROM retailiq.stores s
+                    LEFT JOIN sales ON sales.store_id = s.store_id
+                    LEFT JOIN traffic ON traffic.store_id = s.store_id
+                    WHERE s.store_id = ANY(%(scope_stores)s)
+                      AND (%(store)s::text IS NULL OR s.store_id = %(store)s)
+                    ORDER BY revenue DESC, s.store_id
+                """, params)
 
             product_rows = rows(f"""
                 SELECT i.sku, i.product_name AS name, i.brand, p.department,
@@ -131,6 +161,36 @@ def read_dashboard(connection, store=None, period="day", view="overview"):
                     WHERE {tx_filter} AND t.transaction_type = 'SALE'
                     GROUP BY t.payment_method ORDER BY sales DESC
                 """, params)
+                page_size = 25
+                page = max(0, int(sales_page))
+                transaction_params = {**params, "page_size": page_size, "page_offset": page * page_size,
+                                      "transaction_kind": transaction_kind}
+                tx_scope = tx_filter + " AND (%(transaction_kind)s = 'ALL' OR t.transaction_type = %(transaction_kind)s)"
+                result["transactions"] = rows(f"""
+                    SELECT t.transaction_id, t.store_id, t.occurred_at, t.transaction_type,
+                           t.original_transaction_id, t.payment_method, t.line_count, t.unit_count,
+                           t.gross_paise, t.discount_paise, t.net_paise,
+                           coalesce((
+                               SELECT jsonb_agg(jsonb_build_object(
+                                   'sku', i.sku, 'product_name', i.product_name,
+                                   'brand', i.brand, 'quantity', i.quantity,
+                                   'unit_paid_paise', i.unit_paid_paise,
+                                   'discount_paise', i.discount_paise,
+                                   'line_total_paise', i.line_total_paise,
+                                   'batch_id', i.batch_id, 'expiry_date', i.expiry_date
+                               ) ORDER BY i.item_id)
+                               FROM retailiq.transaction_items i WHERE i.transaction_id = t.transaction_id
+                           ), '[]'::jsonb) AS items
+                    FROM retailiq.transactions t WHERE {tx_scope}
+                    ORDER BY t.occurred_at DESC, t.transaction_id DESC
+                    LIMIT %(page_size)s OFFSET %(page_offset)s
+                """, transaction_params)
+                result["transaction_page"] = page
+                result["transaction_page_size"] = page_size
+                result["transaction_kind"] = transaction_kind
+                result["transaction_total"] = rows(f"""
+                    SELECT count(*) AS total FROM retailiq.transactions t WHERE {tx_scope}
+                """, transaction_params)[0]["total"]
 
         if view in ("overview", "inventory"):
             result["inventory"] = rows("""
@@ -141,12 +201,31 @@ def read_dashboard(connection, store=None, period="day", view="overview"):
                       AND (%(store)s::text IS NULL OR store_id = %(store)s)
                     GROUP BY store_id, sku
                 )
-                SELECT p.sku, p.product_name AS name, p.brand, p.department,
-                       sum(l.stock) AS stock, p.target_stock * count(*) AS target
+                SELECT l.store_id, p.sku, p.product_name AS name, p.brand, p.department,
+                       l.stock, p.target_stock AS target
                 FROM balances l JOIN retailiq.products p ON p.sku = l.sku
-                GROUP BY p.sku, p.product_name, p.brand, p.department, p.target_stock
-                ORDER BY (sum(l.stock)::numeric / greatest(p.target_stock * count(*), 1)), p.product_name
+                ORDER BY (l.stock::numeric / greatest(p.target_stock, 1)), p.product_name, l.store_id
             """, {"store": store, "scope_stores": scope_stores})
+            result["order_tracking_available"] = company_ready
+            result["orders"] = []
+            result["incoming_units"] = 0
+            if company_ready:
+                result["incoming_units"] = rows("""
+                    SELECT coalesce(sum(quantity), 0) AS units
+                    FROM retailiq.company_orders
+                    WHERE store_id = ANY(%(scope_stores)s)
+                      AND (%(store)s::text IS NULL OR store_id = %(store)s)
+                      AND status = 'APPROVED'
+                """, {"store": store, "scope_stores": scope_stores})[0]["units"]
+                result["orders"] = rows("""
+                    SELECT DISTINCT ON (o.store_id, o.sku)
+                           o.store_id, o.sku, o.order_id, o.quantity, o.due_at, o.status,
+                           o.placed_at, o.supplier_name
+                    FROM retailiq.company_orders o
+                    WHERE o.store_id = ANY(%(scope_stores)s)
+                      AND (%(store)s::text IS NULL OR o.store_id = %(store)s)
+                    ORDER BY o.store_id, o.sku, (o.status = 'APPROVED') DESC, o.placed_at DESC, o.order_id DESC
+                """, {"store": store, "scope_stores": scope_stores})
 
         if view == "company":
             company = {"snapshots": [], "events": [], "orders": []}

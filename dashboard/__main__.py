@@ -62,6 +62,13 @@ def main():
             period = query.get("period", ["day"])[0]
             store = query.get("store", [""])[0] or None
             view = query.get("view", ["overview"])[0]
+            try:
+                sales_page = max(0, min(10000, int(query.get("sales_page", ["0"])[0])))
+            except ValueError:
+                return self.send_json(400, {"error": "Choose a valid transaction page."})
+            transaction_kind = query.get("transaction_kind", ["ALL"])[0].upper()
+            if transaction_kind not in {"ALL", "SALE", "RETURN"}:
+                return self.send_json(400, {"error": "Choose all transactions, sales or returns."})
             if period not in ("day", "week", "all") or view not in {
                 "overview", "sales", "inventory", "company", "ai"
             }:
@@ -78,7 +85,7 @@ def main():
                         return self.send_json(503, {"error": "SUPABASE_DB_URL is missing from the project .env file."})
                     connection = get_db_connection()
                     try:
-                        data = read_dashboard(connection, store, period, view)
+                        data = read_dashboard(connection, store, period, view, sales_page, transaction_kind)
                     finally:
                         release_db_connection(connection)
                 self.send_json(200, data)
