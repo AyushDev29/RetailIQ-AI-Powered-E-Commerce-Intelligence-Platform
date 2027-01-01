@@ -105,11 +105,23 @@ class Store:
 class StoreSimulator:
     """Advance one store in chronological hours. State is JSON serializable."""
 
-    def __init__(self, products: list[Product], store: Store = Store(), seed: int = 42):
+    def __init__(self, products: list[Product], store: Store = Store(), seed: int = 42,
+                 demand_weight_power: float = 1.0, branch_preference: bool = False):
         self.products = products
         self.by_sku = {p.sku: p for p in products}
         self.store = store
         self.seed = seed
+        if demand_weight_power <= 0:
+            raise ValueError("Demand weight power must be positive")
+        self.demand_weights = {}
+        for p in products:
+            weight = p.weight ** demand_weight_power
+            if branch_preference:
+                # Stable, small branch-by-product preference differences; this is
+                # still repeatable for a retry of the same branch and timestamp.
+                adjustment = 0.85 + (seed_for(store.store_id, p.sku, "local-demand") % 3001) / 10000
+                weight *= adjustment
+            self.demand_weights[p.sku] = weight
         self.departments = sorted({p.department for p in products})
         self._pool_day = None
         self._daily_pools = {}
@@ -134,7 +146,8 @@ class StoreSimulator:
                     seasonal *= 1.45
                 if day.month in (11, 12, 1) and p.category in ("Tea", "Ghee"):
                     seasonal *= 1.18
-                weights.append(p.weight * affinity * seasonal * (1 + promotions[p.sku] * 0.025))
+                weights.append(self.demand_weights[p.sku] * affinity * seasonal
+                               * (1 + promotions[p.sku] * 0.025))
             pools[anchor] = (self.products, list(accumulate(weights)))
         self._pool_day, self._daily_pools = day, pools
         return pools
@@ -187,6 +200,9 @@ class StoreSimulator:
 
     def adjust_buyers(self, state, stamp, buyers):
         return buyers
+
+    def weekend_traffic_multiplier(self, stamp):
+        return 1.32 if stamp.weekday() >= 5 else 1.0
 
     def _movement(self, state, rows, stamp, sku, batch, kind, qty, reference):
         rows.append({
@@ -286,7 +302,7 @@ class StoreSimulator:
         hours = list(range(self.store.opens, self.store.closes))
         curve = [0.55 + 0.7 * math.exp(-((h - 12.5) / 2.4) ** 2)
                  + 0.95 * math.exp(-((h - 18.5) / 2.5) ** 2) for h in hours]
-        weekend = 1.32 if stamp.weekday() >= 5 else 1.0
+        weekend = self.weekend_traffic_multiplier(stamp)
         # Recurring promotional days in the simulated store calendar.
         sale_event = (stamp.month, stamp.day) in {(1, 26), (8, 15), (10, 20), (11, 1), (12, 25)}
         season = 1.42 if sale_event else 1.0

@@ -3,6 +3,13 @@
 The original MUM001 simulator remains available. The company simulation uses separate
 branch IDs and the same POS tables, with additive company tables.
 
+Company branches use a long-tail product demand curve, distinct provisional
+department mixes, and branch-specific weekend traffic. This creates slower
+products and different branch sales mixes while keeping retries reproducible for
+the same hour. City differences are clearly labeled simulation assumptions, not
+measured local customer preferences; they should be replaced with local evidence
+when available. The original MUM001 simulator keeps its former demand behavior.
+
 ## What the workers do
 
 | Department | Simulated decisions |

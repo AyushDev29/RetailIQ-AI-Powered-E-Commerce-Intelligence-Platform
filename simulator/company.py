@@ -4,28 +4,45 @@ from datetime import datetime, timedelta
 import math
 
 from .company_ai import manager_policy
+from .store_profiles import BRANCH_DEPARTMENT_FACTORS, BRANCH_WEEKEND_VISITOR_MULTIPLIERS
 from .store_simulator import IST, StoreSimulator, seed_for
 
 
 class CompanySimulator(StoreSimulator):
     company_enabled = True
+    DEMAND_WEIGHT_POWER = 2.5
 
     def __init__(self, products, store, seed=42, model=None):
-        super().__init__(products, store, seed)
+        # A long-tail demand curve gives the small starter catalog both fast and
+        # slow movers. A modest stable branch preference separates local mixes.
+        super().__init__(products, store, seed,
+                         demand_weight_power=self.DEMAND_WEIGHT_POWER,
+                         branch_preference=True)
+        for product in products:
+            factor = BRANCH_DEPARTMENT_FACTORS.get(store.store_id, {}).get(product.department, 1.0)
+            self.demand_weights[product.sku] *= factor
         self.model = model
         self.last_report = None
         # Illustrative wholesale costs, stable for each SKU.
         self.costs = {p.sku: max(1, round(p.price * (0.70 + (seed_for(p.sku, "cost") % 1100) / 10000)))
                       for p in products}
-        weight_total = sum(p.weight for p in products)
+        weight_total = sum(self.demand_weights.values())
         hourly_units = store.weekday_visitors * store.conversion * 4.5 / (store.closes - store.opens)
-        self.demand_prior = {p.sku: hourly_units * p.weight / weight_total for p in products}
+        self.demand_prior = {
+            p.sku: hourly_units * self.demand_weights[p.sku] / weight_total
+            for p in products
+        }
         self.suppliers = {
             "food": ("SUP-FOOD", "Metro Food Distribution", 12),
             "fresh": ("SUP-FRESH", "Chilled Supply Cooperative", 8),
             "home": ("SUP-HOME", "Home Essentials Wholesale", 20),
             "general": ("SUP-GENERAL", "Regional Merchandise Supply", 16),
         }
+
+    def weekend_traffic_multiplier(self, stamp):
+        if stamp.weekday() < 5:
+            return 1.0
+        return BRANCH_WEEKEND_VISITOR_MULTIPLIERS.get(self.store.store_id, 1.32)
 
     def supplier_for(self, product):
         if product.zone != "ambient" or product.department in ("Dairy & Chilled", "Fresh Produce"):
