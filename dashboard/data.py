@@ -95,7 +95,7 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
             previous = None
             if start:
                 previous = metrics({**params, "start": start - (end - start), "end": start})
-            granularity = "hour" if period == "day" else "day"
+            granularity = "hour" if period == "day" else "month" if period == "all" else "day"
             series = rows(f"""
                 SELECT date_trunc('{granularity}', t.occurred_at AT TIME ZONE 'Asia/Kolkata') AS label,
                        sum(t.net_paise) / 100.0 AS revenue,
@@ -106,20 +106,6 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
             result.update(metrics=totals, previous=previous, series=series)
 
             if view == "sales":
-                month_start = datetime.combine(anchor.replace(day=1), time.min, IST)
-                month_params = {**params, "start": month_start}
-                result["month_start"] = month_start
-                result["month_metrics"] = rows(f"""
-                    SELECT coalesce(sum(t.net_paise), 0) / 100.0 AS net_sales,
-                           count(*) FILTER (WHERE t.transaction_type = 'SALE') AS purchases
-                    FROM retailiq.transactions t WHERE {tx_filter}
-                """, month_params)[0]
-                result["month_series"] = rows(f"""
-                    SELECT date_trunc('day', t.occurred_at AT TIME ZONE 'Asia/Kolkata') AS label,
-                           coalesce(sum(t.net_paise), 0) / 100.0 AS revenue
-                    FROM retailiq.transactions t WHERE {tx_filter}
-                    GROUP BY 1 ORDER BY 1
-                """, month_params)
                 result["branch_revenue"] = rows(f"""
                     SELECT s.store_id, s.city, coalesce(sum(t.net_paise), 0) / 100.0 AS revenue
                     FROM retailiq.transactions t
@@ -127,7 +113,7 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                     WHERE {tx_filter}
                     GROUP BY s.store_id, s.city
                     ORDER BY revenue DESC, s.store_id
-                """, month_params)
+                """, params)
                 result["top_revenue_branch"] = result["branch_revenue"][0] if result["branch_revenue"] else None
                 result["peak_hours"] = rows(f"""
                     WITH hours AS (SELECT generate_series(0, 23) AS hour), sales AS (
@@ -141,7 +127,7 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                            coalesce(sales.purchases, 0) AS purchases
                     FROM hours LEFT JOIN sales USING (hour)
                     ORDER BY hours.hour
-                """, month_params)
+                """, params)
                 result["company_result"] = None
                 if company_ready:
                     company_result = rows("""

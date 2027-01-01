@@ -183,7 +183,9 @@ function chart(data, series = data.series, displayPeriod = data.period) {
   const labels = series.map((s,i) => {
     if (i % step !== 0) return '';
     const raw = String(s.label);
-    const label = displayPeriod === 'day' ? raw.slice(11,16) : displayPeriod === 'month' ? raw.slice(8,10) : raw.slice(5,10);
+    const label = displayPeriod === 'day' ? raw.slice(11,16) : displayPeriod === 'all'
+      ? new Date(raw).toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+      : raw.slice(5,10);
     return '<text x="' + x(i) + '" y="' + (h-10) + '" text-anchor="middle" fill="#708177" font-size="11">' + esc(label) + '</text>';
   }).join('');
   return '<div class="chart" id="revenue-chart" data-series-kind="' + (displayPeriod === 'month' ? 'month' : 'selected') + '"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Sales trend">' +
@@ -208,19 +210,19 @@ function mix(data) {
       esc(d.name) + '</span><b>' + (Number(d.revenue) / total * 100).toFixed(0) + '%</b></div>').join('') + '</div>';
 }
 function charts(data) {
-  const monthName = data.anchor ? new Date(data.anchor + 'T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'current month';
-  const monthSales = Number(data.month_metrics?.net_sales) || 0;
+  const periodLabel = data.period === 'day' ? 'Latest day' : data.period === 'week' ? 'Last 7 days' : 'All time';
+  const trendDescription = data.period === 'day' ? 'Hourly net sales · IST' : data.period === 'week' ? 'Daily net sales · IST' : 'Monthly net sales · IST';
   const peakHours = [...(data.peak_hours || [])].filter(row => Number(row.revenue) > 0 || Number(row.purchases) > 0)
     .sort((a,b) => Number(b.revenue) - Number(a.revenue));
   const branches = data.branch_revenue || [];
   const products = data.top_products || [];
   const peak = peakHours[0];
   const peakTitle = peak ? 'Peak hour · ' + String(peak.hour).padStart(2, '0') + ':00–' + String((Number(peak.hour) + 1) % 24).padStart(2, '0') + ':00 IST' : 'Peak sales hours';
-  return '<div class="section-label"><h2>Sales charts</h2><span>Month to date · ' + esc(monthName) + '</span></div>' +
-    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>Sales this month</h2><p>Daily net sales after returns · IST</p></div><strong class="chart-total">' + compact(monthSales) + '</strong></div>' +
-    chart(data, data.month_series || [], 'month') + '</section>' +
-    rankedChart('Revenue by branch', 'Month-to-date sales · highest first', branches, row => row.city + ' · ' + row.store_id, row => row.revenue, 'branches', 'money', 5) + '</div>' +
-    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>' + esc(peakTitle) + '</h2><p>Net sales by hour of day · all days this month</p></div></div>' +
+  return '<div class="section-label"><h2>Sales charts</h2><span>Selected range · ' + periodLabel + '</span></div>' +
+    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>Sales trend</h2><p>' + trendDescription + '</p></div><strong class="chart-total">' + compact(data.metrics.revenue) + '</strong></div>' +
+    chart(data, data.series || [], data.period) + '</section>' +
+    rankedChart('Revenue by branch', periodLabel + ' · highest first', branches, row => row.city + ' · ' + row.store_id, row => row.revenue, 'branches', 'money', 5) + '</div>' +
+    '<div class="panel-grid sales-chart-grid"><section class="panel"><div class="panel-head"><div><h2>' + esc(peakTitle) + '</h2><p>Net sales by hour of day · ' + periodLabel.toLowerCase() + '</p></div></div>' +
     rankedChartBody(peakHours, row => String(row.hour).padStart(2, '0') + ':00–' + String((Number(row.hour) + 1) % 24).padStart(2, '0') + ':00', row => row.revenue, 'peak-hours', 'money', 6) +
     '</section><section class="panel"><div class="panel-head"><div><h2>Top-selling products</h2><p>Ranked by net units sold in the selected date range</p></div></div>' +
     rankedChartBody(products, row => row.name + (row.brand ? ' · ' + row.brand : ''), row => row.units, 'top-products', 'units', 6, true) + '</section></div>' +
@@ -366,7 +368,7 @@ function paymentPanel(data) {
     '</div><p class="muted">Average bill after returns · ' + money(data.metrics.average_bill) + '</p></section>';
 }
 function salesDashboard(data) {
-  const ready = data.month_metrics && Array.isArray(data.month_series) && Array.isArray(data.branch_revenue) &&
+  const ready = Array.isArray(data.series) && Array.isArray(data.branch_revenue) &&
     Array.isArray(data.peak_hours) && Array.isArray(data.top_products);
   if (!ready) return '<section class="panel data-note sales-restart-note"><div class="data-note-mark">i</div><div><h2>Restart the dashboard server</h2><p>The new sales charts need the updated data service. Stop the old dashboard process, start it again, then refresh this page. No sales totals are being replaced with zeroes.</p></div></section>' + transactionTable(data);
   return charts(data) + transactionTable(data);
