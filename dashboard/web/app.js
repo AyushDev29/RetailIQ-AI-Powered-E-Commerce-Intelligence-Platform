@@ -166,6 +166,8 @@ function chart(data, series = data.series, displayPeriod = data.period) {
   const x = i => left + (series.length === 1 ? width / 2 : i * width / (series.length - 1));
   const y = v => top + (hi - v) * height / range;
   const pts = values.map((v,i) => [x(i), y(v)]);
+  const points = pts.map(([px,py],i) => '<circle cx="' + px + '" cy="' + py + '" r="' + (series.length === 1 ? 6 : 3) + '" fill="#13866d" stroke="#fff" stroke-width="2"><title>' +
+    esc(String(series[i].label)) + ' · ' + esc(money(values[i])) + '</title></circle>').join('');
   let line = 'M' + pts[0].join(',');
   for (let i = 1; i < pts.length; i++) {
     const mid = (pts[i-1][0] + pts[i][0]) / 2;
@@ -187,7 +189,7 @@ function chart(data, series = data.series, displayPeriod = data.period) {
   return '<div class="chart" id="revenue-chart" data-series-kind="' + (displayPeriod === 'month' ? 'month' : 'selected') + '"><svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Sales trend">' +
     '<defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#41a989" stop-opacity=".32"/><stop offset="1" stop-color="#41a989" stop-opacity=".02"/></linearGradient></defs>' +
     grid + '<path d="' + line + ' L' + pts[pts.length-1][0] + ',' + y(lo) + ' L' + pts[0][0] + ',' + y(lo) + ' Z" fill="url(#chartFill)"/>' +
-    '<path d="' + line + '" fill="none" stroke="#13866d" stroke-width="3" stroke-linecap="round"/>' + labels +
+    '<path d="' + line + '" fill="none" stroke="#13866d" stroke-width="3" stroke-linecap="round"/>' + points + labels +
     '<rect x="' + left + '" y="' + top + '" width="' + width + '" height="' + height + '" fill="transparent" data-chart-hit/></svg>' +
     '<div class="chart-tooltip" hidden></div></div>';
 }
