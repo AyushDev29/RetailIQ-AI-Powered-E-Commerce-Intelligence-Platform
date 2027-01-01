@@ -248,13 +248,24 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                     FROM retailiq.inventory_movements
                     WHERE store_id = ANY(%(scope_stores)s)
                       AND (%(store)s::text IS NULL OR store_id = %(store)s)
+                      AND occurred_at < %(end)s
+                    GROUP BY store_id, sku
+                ), movements AS (
+                    SELECT store_id, sku, sum(quantity_change) AS period_change
+                    FROM retailiq.inventory_movements
+                    WHERE store_id = ANY(%(scope_stores)s)
+                      AND (%(store)s::text IS NULL OR store_id = %(store)s)
+                      AND (%(start)s::timestamptz IS NULL OR occurred_at >= %(start)s)
+                      AND occurred_at < %(end)s
                     GROUP BY store_id, sku
                 )
                 SELECT l.store_id, p.sku, p.product_name AS name, p.brand, p.department,
-                       l.stock, p.target_stock AS target
+                       l.stock, p.target_stock AS target,
+                       coalesce(m.period_change, 0) AS period_change
                 FROM balances l JOIN retailiq.products p ON p.sku = l.sku
+                LEFT JOIN movements m ON m.store_id = l.store_id AND m.sku = l.sku
                 ORDER BY (l.stock::numeric / greatest(p.target_stock, 1)), p.product_name, l.store_id
-            """, {"store": store, "scope_stores": scope_stores})
+            """, params)
             result["order_tracking_available"] = company_ready
             result["orders"] = []
             result["incoming_units"] = 0
@@ -283,8 +294,10 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                     SELECT DISTINCT ON (store_id) store_id, hour_start, summary
                     FROM retailiq.company_hourly
                     WHERE (%(store)s::text IS NULL OR store_id = %(store)s)
+                      AND (%(start)s::timestamptz IS NULL OR hour_start >= %(start)s)
+                      AND hour_start < %(end)s
                     ORDER BY store_id, hour_start DESC
-                """, {"store": store})
+                """, params)
                 if company["snapshots"]:
                     company["events"] = rows("""
                         SELECT event_id, store_id, hour_start, department, kind, title, details
@@ -298,8 +311,10 @@ def read_dashboard(connection, store=None, period="day", view="overview", sales_
                         SELECT o.*, p.product_name FROM retailiq.company_orders o
                         JOIN retailiq.products p ON p.sku = o.sku
                         WHERE (%(store)s::text IS NULL OR o.store_id = %(store)s)
+                          AND (%(start)s::timestamptz IS NULL OR o.placed_at >= %(start)s)
+                          AND o.placed_at < %(end)s
                         ORDER BY o.placed_at DESC, o.order_id DESC LIMIT 50
-                    """, {"store": store})
+                    """, params)
             result["company"] = company
 
         return result

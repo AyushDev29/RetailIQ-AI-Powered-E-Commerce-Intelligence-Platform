@@ -22,6 +22,7 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = value => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const money = value => '₹' + num(value);
+const periodName = period => period === 'day' ? 'Latest day' : period === 'week' ? 'Last 7 days' : 'All time';
 const compact = value => {
   const n = Number(value) || 0;
   if (Math.abs(n) >= 10000000) return '₹' + (n / 10000000).toFixed(1) + 'Cr';
@@ -341,10 +342,10 @@ function inventoryTable(data, search = '') {
     if (order.status === 'REJECTED') return '<span class="record-state warning">Order rejected</span><small>' + esc(order.supplier_name || 'Supplier not recorded') + '</small>';
     return '<span class="record-state received">Last order received</span><small>' + num(order.quantity) + ' units · ' + esc(order.supplier_name || 'Supplier not recorded') + '</small>';
   };
-  return '<div class="table-scroll"><table><thead><tr><th>Branch</th><th>Product</th><th>Department</th><th class="number">On hand</th><th class="number">Target</th><th>Stock status</th><th>Latest order</th></tr></thead><tbody>' +
+  return '<div class="table-scroll"><table><thead><tr><th>Branch</th><th>Product</th><th>Department</th><th class="number">On hand</th><th class="number">Target</th><th class="number">Stock movement · ' + periodName(data.period) + '</th><th>Stock status</th><th>Latest order</th></tr></thead><tbody>' +
     items.map(p => '<tr><td><strong>' + esc(branchName(data, p.store_id)) + '</strong><small>' + esc(p.store_id) + '</small></td><td><strong>' +
       esc(p.name) + '</strong><small>' + esc(p.brand) + ' · ' + esc(p.sku) + '</small></td><td>' + esc(p.department) + '</td><td class="number">' + num(p.stock) + '</td><td class="number">' + num(p.target) +
-      '</td><td><span class="stock-pill ' + (lowStock(p) ? 'low' : '') + '">' + (Number(p.stock) === 0 ? 'Out of stock' : lowStock(p) ? 'Low stock' : 'In stock') +
+      '</td><td class="number">' + (Number(p.period_change) > 0 ? '+' : '') + num(p.period_change) + '</td><td><span class="stock-pill ' + (lowStock(p) ? 'low' : '') + '">' + (Number(p.stock) === 0 ? 'Out of stock' : lowStock(p) ? 'Low stock' : 'In stock') +
       '</span></td><td>' + orderLabel(orderByKey.get(p.store_id + '|' + p.sku)) + '</td></tr>').join('') + '</tbody></table></div>';
 }
 function inventoryPage(data) {
@@ -352,13 +353,14 @@ function inventoryPage(data) {
   const stock = data.inventory.reduce((s,p) => s + Number(p.stock), 0);
   const out = data.inventory.filter(p => Number(p.stock) <= 0).length;
   const incoming = Number(data.incoming_units) || 0;
-  return '<div class="kpi-grid">' + [['Branch-product records',num(data.inventory.length),'box'],['Units on hand',num(stock),'layers'],['Low stock',num(low),'alert'],['Out of stock',num(out),'return'],['Approved units due',num(incoming),'receipt']].map(([label,value,symbol]) =>
+  const movement = data.inventory.reduce((sum, item) => sum + Number(item.period_change || 0), 0);
+  return '<div class="section-label"><h2>Stock overview</h2><span>Stock movement · ' + periodName(data.period) + '</span></div><div class="kpi-grid">' + [['Branch-product records',num(data.inventory.length),'box'],['Units on hand',num(stock),'layers'],['Low stock',num(low),'alert'],['Out of stock',num(out),'return'],['Stock movement', (movement > 0 ? '+' : '') + num(movement),'chart'],['Approved units due',num(incoming),'receipt']].map(([label,value,symbol]) =>
     '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8"><div class="kpi-top"><span class="kpi-icon">' + icon(symbol) + '</span>' + label +
     '</div><div class="kpi-value">' + (label === 'Approved units due' && !data.order_tracking_available ? '—' : value) + '</div><div class="kpi-bottom">' + (label === 'Approved units due' ? (data.order_tracking_available ? 'Approved purchase orders only' : 'Order records unavailable') : 'Latest simulator records') + '</div></article>').join('') +
     '</div><section class="panel table-panel"><div class="panel-head"><div><h2>Branch stock & replenishment</h2><p>Each row is one product at one branch · low stock means at or below 25% of target</p></div>' +
     '<label class="search">' + icon('search') + '<input id="inventory-search" value="' + esc(state.inventoryTerm) + '" placeholder="Filter branch or product" aria-label="Search inventory"></label></div>' +
     '<div id="inventory-table">' + inventoryTable(data, state.inventoryTerm) + '</div></section>' +
-    '<section class="panel data-note"><div class="data-note-mark">i</div><div><h2>Order status is based on recorded purchase orders</h2><p>“No open order” means no purchase order is recorded for that branch and product. Shipment location and delivery tracking are not stored yet, so this view does not claim a shipment is in transit.</p></div></section>';
+    '<section class="panel data-note"><div class="data-note-mark">i</div><div><h2>On-hand stock is a snapshot; movement follows the selected range</h2><p>The date filter changes the stock-movement column and total. On-hand stock shows the balance at the end of the selected range. Purchase-order status shows the latest recorded order. Shipment location and delivery tracking are not stored yet.</p></div></section>';
 }
 function paymentPanel(data) {
   const total = data.payments.reduce((s,p) => s + Number(p.sales), 0);
@@ -397,8 +399,8 @@ function eventDescription(event) {
 function companyPage(data) {
   const company = data.company;
   if (!company || !company.snapshots.length) return '<section class="panel ai-card"><div><div class="ai-orb">' +
-    icon('layers') + '</div><h2>Company simulation is ready to connect</h2><p>No company hours are stored for this selection yet. ' +
-    'Run the company simulation to populate this view.</p></div></section>';
+    icon('layers') + '</div><h2>No company records in this date range</h2><p>There are no company simulation snapshots for ' +
+    periodName(data.period) + ' and this branch selection. Choose another date range or branch.</p></div></section>';
   const snapshots = company.snapshots, sum = key => snapshots.reduce((n,s) => n + Number(s.summary[key] || 0), 0);
   const totals = [
     ['Estimated cash', money(sum('cash_paise') / 100), 'wallet'],
@@ -418,11 +420,11 @@ function companyPage(data) {
     '</td><td class="number">' + num(o.quantity) + '</td><td class="number">' +
     money(Number(o.total_paise) / 100) + '</td><td><span class="stock-pill ' + (o.status === 'REJECTED' ? 'low' : '') +
     '">' + esc(({ APPROVED: 'Approved', REJECTED: 'Rejected', RECEIVED: 'Received' })[o.status] || o.status) + '</span></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No purchase orders yet.</div>';
-  return '<div class="section-label"><h2>Company position</h2><span>Latest state · ' + snapshots.length + ' branches</span></div>' +
+  return '<div class="section-label"><h2>Company position</h2><span>Latest snapshot within ' + periodName(data.period) + ' · ' + snapshots.length + ' branches</span></div>' +
     '<div class="kpi-grid">' + totals.map(([label,value,symbol]) => '<article class="kpi" style="--accent:#087d68;--tint:#e0f3e8">' +
       '<div class="kpi-top" title="' + esc(({ 'Estimated cash': 'Simulated cash available across the selected branches', 'Estimated profit': 'Revenue minus estimated goods, staff and waste costs', 'Orders on the way': 'Approved purchase orders not yet received', 'Staff planned': 'Cashiers and floor staff planned in the latest snapshots' })[label]) + '"><span class="kpi-icon">' + icon(symbol) + '</span>' + label + '</div><div class="kpi-value">' +
       value + '</div><div class="kpi-bottom">Across latest branch records</div></article>').join('') + '</div>' +
-    '<section class="panel table-panel"><div class="panel-head"><div><h2>Branch operations</h2><p>Since company simulation started</p></div></div>' +
+    '<section class="panel table-panel"><div class="panel-head"><div><h2>Branch operations</h2><p>Latest branch state within ' + periodName(data.period) + '</p></div></div>' +
     '<div class="table-scroll"><table><thead><tr><th>Branch</th><th class="number">Revenue</th><th class="number">Wages</th>' +
     '<th class="number">Waste</th><th>Manager mode</th></tr></thead><tbody>' + snapshots.map(s => '<tr><td><strong>' +
       esc(s.store_id) + '</strong><small>' + esc(istTime(s.hour_start)) + ' IST</small></td><td class="number">' +
@@ -435,7 +437,7 @@ function companyPage(data) {
     '</select></label></div><div id="event-list">' + timeline(company.events) + '</div></section>' +
     attentionPanel(company) + '</div>' + workforcePanel(snapshots) + financePanel(snapshots) +
     '<section class="panel table-panel"><div class="panel-head"><div><h2>Purchase orders</h2>' +
-    '<p>Latest 50 orders across selected branches</p></div></div>' + orders + '</section>' +
+    '<p>Orders placed within ' + periodName(data.period) + ' · up to 50 shown</p></div></div>' + orders + '</section>' +
     '<section class="panel data-note"><div class="data-note-mark">i</div><div><h2>What the simulator tracks today</h2><p>Branch sales, inventory movements, purchase-order decisions, shift staffing plans and estimated operating costs are recorded. Individual employee attendance, shipment locations, shipping expenses and full accounting records are not tracked yet, so they are not presented as live figures.</p></div></section>';
 }
 function workforcePanel(snapshots) {
